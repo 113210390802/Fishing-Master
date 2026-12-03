@@ -1,0 +1,429 @@
+/* V5: illustrated field guide and responsive fishing instruments. */
+:root { --paper: #f1eddf; --paper-light: #f8f5eb; --paper-ink: #263f36; --paper-muted: #728174; --teal: #a5c8af; --gold: #d8bc83; }
+body { background: radial-gradient(ellipse at 0 0, #24483f 0, transparent 50%), #102727; }
+#app { max-width: 1680px; }
+#topbar { min-height: 82px; gap: 22px; }
+.brand { font-size: 21px; }
+.brand-sub { letter-spacing: 2px; font-size: 8px; color: #adba9b; }
+.brand-mark { background: #d9c28f; color: #244338; border-color: #e1cea4; }
+.gear { color: #afc1ad; font-size: 11px; }
+.collection-pill { margin-left: auto; display: flex; align-items: center; gap: 10px; background: none; border: 0; border-right: 1px solid var(--line); padding: 0 24px 0 0; color: #d6e1ce; text-align: left; }
+.collection-pill > span:first-child { font-size: 23px; color: #c4b67f; }
+.collection-pill b { display: block; font-weight: 500; font-size: 13px; letter-spacing: 1px; }
+.collection-pill small { display: block; font-size: 9px; color: #8fa994; letter-spacing: 2px; }
+.collection-pill:hover b { color: var(--gold-bright); }
+.res { margin-left: 0; }
+.nav-note { margin-left: auto; color: #88a592; font-size: 10px; letter-spacing: 2px; }
+#tabs { gap: 30px; }
+#sceneWrap { height: clamp(390px, calc(100svh - 365px), 850px); border-radius: 14px; border-color: #58736b; background: #546f68; }
+.scene-topline { top: 18px; }
+#statusTip { background: rgba(15, 39, 36, .8); padding: 9px 16px; font-size: 12px; border-radius: 24px; }
+#weatherChip, #comboBadge { border-radius: 22px; padding: 9px 13px; }
+.spot-label { position: absolute; left: 25px; bottom: 38px; z-index: 3; pointer-events: none; color: #f4f1df; text-shadow: 0 2px 12px #17352a; }
+.spot-label .eyebrow { color: #d6dfc3; font-size: 8px; letter-spacing: 2px; display: flex; align-items: center; gap: 8px; }
+.spot-label strong { display: block; margin: 8px 0 5px; font: 400 27px/1.4 "Noto Serif SC", "Songti SC", "SimSun", serif; letter-spacing: 5px; }
+.spot-label p { font-size: 10px; color: #d4dec9; letter-spacing: 1px; }
+.scene-caption { font-size: 6px; left: 26px; bottom: 16px; color: #b5c5b4; }
+#sceneWrap:has(#fightbar:not(.hidden)) .spot-label { opacity: 0; }
+#sceneWrap[data-phase="bite"] { border-color: #f2c67e; box-shadow: 0 0 0 2px #ecc07966, var(--shadow); }
+#sceneWrap[data-phase="bite"] #statusTip { background: #7f492e; color: #fff5d5; }
+.locchip { border-radius: 22px; padding-inline: 16px; }
+.locchip.active { color: #f1f3df; background: #3a5c48; border-color: #97b58c; }
+.loc-dot { display: inline-block; width: 5px; height: 5px; background: #c4d8a0; border-radius: 50%; margin: 0 8px 2px 0; }
+.reel-modes { background: #122d29; border-radius: 22px; padding: 3px; }
+.reel-modes button { border-radius: 18px; min-height: 36px; min-width: 73px; font-size: 11px; }
+.reel-modes button[aria-pressed="true"] { background: #dee0c7; color: #2b4738; border-color: #e0dfbc; }
+.cast-console { gap: 20px; padding: 17px 2px 12px; }
+.cast-instructions strong { font-size: 18px; letter-spacing: 1px; }
+.cast-instructions p { font-size: 11px; color: #a9bda9; }
+.cast-instructions .eyebrow { font-size: 9px; color: #9daf94; letter-spacing: 2px; }
+#actionBtn { border-radius: 9px; min-height: 56px; background: #e7c78d; color: #274438; box-shadow: inset 0 1px #f9e3b2, 0 7px 24px #050f1233; font-size: 16px; }
+#actionBtn.primary { background: #f2bd76; }
+#actionBtn:disabled { box-shadow: none; }
+.fishing-steps { display: flex; align-items: center; gap: 17px; padding: 13px 0 15px; border-top: 1px solid var(--line); }
+.fishing-steps > div { display: flex; align-items: center; gap: 11px; opacity: .57; flex: 0 1 23%; }
+.fishing-steps > i { height: 1px; background: #63816c44; flex: 1; }
+.fishing-steps b { display: grid; place-items: center; border: 1px solid #77917b77; width: 31px; height: 31px; border-radius: 50%; font-size: 10px; color: #b5c4a5; font-weight: 500; flex: none; }
+.fishing-steps span { font-size: 11px; color: #c3d1bd; letter-spacing: 1px; }
+.fishing-steps small { display: block; font-size: 9px; margin-top: 2px; color: #92ab93; letter-spacing: 0; }
+.fishing-steps .current { opacity: 1; }
+.fishing-steps .current b { color: #253e30; border-color: #e5d19c; background: #d7c48f; }
+.fishing-steps .current span { color: #f0dfb5; }
+#chargeWrap { width: min(360px, 80%); bottom: 35px; padding: 16px 20px; border-radius: 12px; }
+.charge-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.charge-label { font-size: 12px; letter-spacing: 1px; }
+#chargeAmount { color: #f7dfaa; font-size: 25px; font-weight: 400; font-variant-numeric: tabular-nums; line-height: 1; }
+#chargeAmount small { font-size: 11px; margin-left: 3px; }
+#chargeWrap.deep .charge-label::after { display: none; }
+#chargeBar { height: 13px; border-radius: 6px; }
+.charge-tip { display: flex; justify-content: space-between; font-size: 9px; }
+#biteCountdown { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); z-index: 5; width: 200px; padding: 15px 20px; border: 1px solid #f4d599; border-radius: 12px; color: #fff2ce; text-align: center; background: #623d2aeb; box-shadow: 0 8px 36px #23161044; pointer-events: none; }
+#biteCountdown > span { display: block; font-size: 23px; letter-spacing: 5px; }
+#biteCountdown i { display: block; height: 5px; margin: 12px 0 9px; background: #281e1680; overflow: hidden; border-radius: 3px; }
+#biteCountdown b { display: block; width: 100%; height: 100%; background: #f7dd9c; transform-origin: left; }
+#biteCountdown small { font-size: 11px; letter-spacing: 2px; }
+#fightbar { width: min(454px, calc(100% - 14px)); left: 50%; top: auto; bottom: 4px; transform: translateX(calc(-50% + var(--tug-shift, 0px))); padding: 0; }
+#fightFish { width: 58px; height: 34px; will-change: transform, left, top; }
+#fightFish::before { content: ""; position: absolute; inset: -4px -6px; border-radius: 50%; background: radial-gradient(ellipse at center, var(--fish-glow, rgba(162, 232, 186, .45)), transparent 70%); opacity: .55; pointer-events: none; z-index: -1; }
+.fight-fish-art { width: 54px; height: 32px; }
+/* Field guide: warm paper, clear silhouettes, individual capture records. */
+.book-hero { display: grid; grid-template-columns: 1fr 1.08fr; min-height: 300px; margin: 5px 0 24px; overflow: hidden; border: 1px solid #ded7bb; border-radius: 13px; background: var(--paper); color: var(--paper-ink); }
+.book-intro { padding: 30px 38px 26px; }
+.book-intro > .eyebrow { color: #71816b; font-size: 8px; letter-spacing: 2px; }
+.book-intro h1 { margin: 15px 0 12px; font: 400 clamp(26px, 2.5vw, 38px)/1.5 "Noto Serif SC", "Songti SC", "SimSun", serif; letter-spacing: 4px; }
+.book-intro > p { color: #75806b; font-size: 11px; line-height: 1.9; }
+.book-progress { display: flex; align-items: center; gap: 18px; max-width: 340px; margin-top: 16px; }
+.book-progress strong { font-size: 30px; font-weight: 400; color: #355340; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.book-progress strong small { color: #88927b; font-size: 15px; }
+.book-progress > span { font-size: 10px; flex: 1; color: #78836e; }
+.book-progress > span > b { float: right; font-weight: 400; }
+.book-intro .pbar { max-width: 340px; background: #dcdcca; margin-top: 3px; height: 4px; }
+.book-intro .pfill { background: #709374; }
+.book-hero-art { position: relative; min-width: 0; display: grid; place-items: center; padding: 20px 12px 30px; background: radial-gradient(ellipse at 50% 50%, #fffdf5, transparent 65%), repeating-linear-gradient(0deg, transparent 0 35px, #a6a88e0d 35px 36px); }
+.book-hero-art::before { content: ""; position: absolute; inset: 30px; border: 1px solid #b9b9a033; border-radius: 50%; pointer-events: none; }
+.plate-label { position: absolute; top: 22px; left: 24px; color: #8a9279; font-size: 8px; letter-spacing: 2px; z-index: 1; }
+.hero-fish { width: 100%; max-width: 550px; height: 270px; object-fit: contain; filter: drop-shadow(0 12px 9px #4e57411a); }
+.hero-caption { position: absolute; left: 24px; right: 20px; bottom: 22px; color: #74816b; font-size: 10px; letter-spacing: 1px; text-align: center; }
+.hero-caption i { margin: 0 10px; font-style: normal; color: #a9ae95; }
+.book-toolbar { display: flex; align-items: stretch; gap: 12px; margin-bottom: 16px; }
+.book-search { display: flex; align-items: center; flex: 1; gap: 10px; min-width: 100px; padding: 0 16px; min-height: 48px; border: 1px solid #647e6c66; border-radius: 8px; background: #193530; }
+.book-search > span { font-size: 25px; color: #b8c6ab; font-family: serif; }
+.book-search input { width: 100%; min-width: 0; border: 0; background: transparent; color: #edf0dd; font: inherit; font-size: 12px; outline-offset: 3px; }
+.book-search input::placeholder { color: #97ad95; }
+.book-search:focus-within { border-color: #dbce9c; }
+.book-select { display: flex; align-items: center; gap: 8px; border: 1px solid #647e6c66; border-radius: 8px; padding: 0 11px; background: #193530; }
+.book-select > span { font-size: 9px; color: #a1b397; }
+.book-select select { min-height: 46px; border: 0; background: transparent; color: #dbe5ce; font: inherit; font-size: 11px; max-width: 140px; }
+.book-select option { background: #17362b; color: #e3e8d6; }
+.book-habitats { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.book-habitats button { flex: none; border: 1px solid #6b82643b; background: transparent; color: #a6bb9e; padding: 8px 18px; border-radius: 24px; font-size: 11px; }
+.book-habitats button.active { background: #d8dec2; border-color: #d8dec2; color: #284334; }
+.book-habitats button:hover { border-color: #b4c19b; }
+.book-result-count { font-size: 10px; color: #8fa98e; margin-top: 14px; }
+.collection-section { margin-top: 27px; }
+.collection-heading { display: flex; justify-content: space-between; align-items: end; gap: 10px; margin-bottom: 13px; }
+.collection-heading .eyebrow { font-size: 7px; letter-spacing: 2px; color: #8fa58b; }
+.collection-heading h2 { font-size: 21px; font-weight: 400; letter-spacing: 3px; color: #e1e8d3; margin-top: 4px; font-family: "Songti SC", "SimSun", serif; }
+.collection-heading > span { font-size: 10px; color: #9eb397; padding-bottom: 2px; }
+.cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; }
+.fcard { display: flex; flex-direction: column; padding: 13px 16px 15px; min-height: 248px; border: 1px solid #d5ceb4 !important; border-radius: 11px; background: radial-gradient(ellipse at 50% 44%, #fffef7, transparent 66%), var(--paper); color: var(--paper-ink); text-align: left; box-shadow: 0 5px 16px rgba(2, 12, 14, .16); transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease, background-color .22s ease; }
+.fcard:hover { transform: translateY(-4px); border-color: #ebd08c !important; box-shadow: 0 14px 30px rgba(2, 12, 14, .30); }
+.fcard.undiscovered { background-color: #eae4d3; border-color: #c8c2ad !important; }
+.fcard.undiscovered .fish-art { filter: saturate(.55) contrast(.95) opacity(.86) drop-shadow(0 5px 4px rgba(70, 78, 52, .12)); transition: filter .22s ease, transform .22s ease; }
+.fcard.undiscovered:hover .fish-art { filter: saturate(.92) contrast(1) opacity(.98) drop-shadow(0 7px 6px rgba(70, 78, 52, .18)); transform: scale(1.03); }
+.fcard.collected { background-color: #faf5e6; border-color: #d9cca4 !important; }
+.fcard.collected .fish-art { filter: saturate(1.06) drop-shadow(0 7px 6px rgba(58, 68, 42, .20)); transition: transform .22s ease; }
+.fcard.collected:hover .fish-art { transform: scale(1.04); }
+.fcard.r-SR.collected { border-color: #bfa9d4 !important; background-image: radial-gradient(ellipse at 50% 40%, #fffaf7, #f4eef8 72%); }
+.fcard.r-SSR { border-color: #d9b86c !important; background-image: radial-gradient(ellipse at 50% 40%, #fff9de, transparent 72%); }
+.fcard.r-SSR.collected { border-color: #e5be5c !important; box-shadow: 0 6px 22px rgba(226, 182, 78, .20), inset 0 0 0 1px rgba(255, 238, 178, .75); }
+.fc-top, .fc-caption { display: flex; justify-content: space-between; align-items: center; gap: 7px; width: 100%; }
+.fc-number { color: #848c72; font-size: 8.5px; letter-spacing: 1.5px; font-weight: 600; }
+.fc-state { font-size: 8.5px; color: #7e846c; padding: 2px 8px; border: 1px solid #b4baa066; border-radius: 12px; background: #a8ab8814; }
+.fc-state.done { color: #2f6340; background: #5a916224; border-color: #6ca37366; font-weight: 600; }
+.fc-illustration { display: grid; place-items: center; height: 162px; width: 100%; position: relative; }
+.fish-art { height: 148px; width: 100%; max-width: 268px; object-fit: contain; filter: drop-shadow(0 6px 5px rgba(68, 76, 48, .18)); }
+.specimen-rule { position: absolute; bottom: 8px; left: 14%; right: 14%; height: 6px; border-bottom: 1px solid #919c7e30; background: repeating-linear-gradient(90deg, #919c7e30 0 1px, transparent 1px 13px); }
+.fc-caption { border-top: 1px solid #a6af951f; padding-top: 10px; }
+.fc-caption > span:first-child { min-width: 0; }
+.fc-name { display: block; margin: 0; font-size: 16px; font-weight: 500; letter-spacing: 1px; }
+.fc-meta { display: block; color: #899078; font-size: 9px; margin-top: 5px; letter-spacing: 0; }
+.fc-rank { border-radius: 3px; margin: 0; padding: 2px 7px; font-size: 9px; white-space: nowrap; }
+.fcard.r-N .fc-rank { background: #dfe7d7; color: #547453; }
+.fcard.r-R .fc-rank { background: #dfe9e9; color: #5c7c8d; }
+.fcard.r-SR .fc-rank { background: #e9e0eb; color: #887193; }
+.fcard.r-SSR .fc-rank { background: #ead69e; color: #8e6f32; }
+.fcard.r-T .fc-rank { background: #e1e0d3; color: #7d856e; }
+.book-empty { text-align: center; padding: 80px 18px; color: #c1d0b8; }
+.book-empty > span { font-size: 45px; color: #a0b295; }
+.book-empty h2 { font-weight: 400; margin: 12px 0; font-size: 19px; }
+.book-empty p { color: #92ab8e; font-size: 12px; margin-bottom: 22px; }
+.outline-btn { padding: 10px 16px; border: 1px solid #7a92756e; border-radius: 6px; background: transparent; color: inherit; font-size: 11px; }
+.outline-btn:hover { background: #75906b15; }
+.outline-btn:disabled { opacity: .4; }
+/* Specimen sheet. */
+body.dialog-open { overflow: hidden; }
+#specimenMask { position: fixed; inset: 0; z-index: 65; padding: 24px; display: flex; align-items: center; justify-content: center; background: #071c1ed9; backdrop-filter: blur(10px); }
+#specimenCard { width: min(900px, 100%); max-height: calc(100svh - 48px); display: grid; grid-template-columns: 1.05fr 1fr; overflow: auto; position: relative; background: var(--paper-light); color: var(--paper-ink); border: 1px solid #d7ceb0; border-radius: 15px; box-shadow: 0 28px 95px rgba(0, 0, 0, .55); animation: popin .18s ease-out; }
+.specimen-close { position: absolute; right: 12px; top: 10px; z-index: 3; min-width: 44px; height: 44px; font-size: 25px; border: 1px solid #9eac8e4d; background: #fbf9f0dd; border-radius: 50%; color: #4c5e48; }
+.specimen-art { display: grid; place-items: center; min-height: 365px; padding: 40px 18px 42px; position: relative; background: radial-gradient(ellipse at 50% 48%, #ffffff 8%, #f1ede0 70%), #ebe6d5; border-right: 1px solid rgba(160, 168, 138, .25); }
+.specimen-art::before { content: ""; position: absolute; inset: 44px 24px; border: 1px solid rgba(145, 162, 128, .22); border-radius: 50%; pointer-events: none; }
+.specimen-fish-art { width: 100%; max-width: 390px; height: 270px; object-fit: contain; filter: drop-shadow(0 12px 10px rgba(55, 68, 38, .20)); }
+.specimen-art-note { position: absolute; bottom: 26px; left: 12px; right: 12px; text-align: center; font-size: 9px; letter-spacing: 1px; color: #828d70; }
+.specimen-content { padding: 62px 30px 25px; }
+.specimen-kicker { display: flex; align-items: center; gap: 12px; color: #7b8b70; font-size: 10px; letter-spacing: 1px; }
+.specimen-kicker .fc-rank { color: #7c754f; border: 1px solid #abae8c !important; }
+#specimenTitle { margin-top: 14px; font: 400 34px/1.5 "Songti SC", "SimSun", serif; letter-spacing: 5px; }
+.specimen-flavor { margin-top: 10px; color: #79836c; font-size: 12px; line-height: 1.9; }
+.specimen-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 12px; padding: 22px 0; margin-top: 5px; border-bottom: 1px solid #9eac8c3d; }
+.specimen-stats span { display: block; font-size: 9px; color: #8a9278; margin-bottom: 5px; }
+.specimen-stats b { font-size: 15px; color: #4c644c; font-weight: 400; }
+.specimen-stats small { font-size: 10px; }
+.specimen-hint { display: flex; gap: 10px; padding-block: 18px; font-size: 11px; line-height: 1.9; color: #7d886e; }
+.specimen-hint > span { color: #a39361; font-size: 18px; }
+.specimen-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 9px; color: #8c967d; }
+.specimen-actions button { color: #52684d; padding-inline: 11px; }
+/* Catch as a new field-note page. */
+#modalMask { background: rgba(3, 16, 18, .76); backdrop-filter: blur(10px); }
+#resultCard { width: min(468px, 100%); padding: 28px 28px 24px; background: radial-gradient(ellipse at 50% 26%, #fffef6 0%, #f5efe0 74%); color: #2f4333; border: 1px solid #d5c59c; border-radius: 15px; box-shadow: 0 28px 90px rgba(0, 0, 0, .55), inset 0 0 0 4px rgba(255, 252, 240, .65), inset 0 0 0 5px rgba(176, 164, 128, .28); }
+#resultCard.ssr { background: radial-gradient(ellipse at 50% 24%, #fffdf0 0%, #f7edd0 72%); border-color: #dfb75c; box-shadow: 0 28px 95px rgba(0, 0, 0, .6), 0 0 42px rgba(242, 198, 96, .24), inset 0 0 0 4px rgba(255, 250, 228, .8), inset 0 0 0 5px rgba(212, 172, 82, .45); }
+.r-title { color: #6e7d62; font-size: 11px; font-weight: 600; letter-spacing: 3px; }
+.result-art { position: relative; background: radial-gradient(ellipse at center, #ffffff, rgba(245, 239, 224, 0) 70%); padding: 16px 8px 18px; margin: 10px -6px 10px; border-top: 1px solid rgba(155, 162, 132, .22); border-bottom: 1px solid rgba(155, 162, 132, .22); }
+.result-plate-no { display: block; font-size: 8px; letter-spacing: 2.2px; color: #8c9478; margin-bottom: 6px; }
+.r-fish-art { height: min(215px, 27svh); width: 100%; max-width: 360px; object-fit: contain; filter: drop-shadow(0 10px 8px rgba(58, 68, 40, .22)); }
+.result-art-caption { display: block; margin-top: 6px; font-family: inherit; font-size: 8px; color: #8c9178; letter-spacing: 2px; line-height: 1.4; }
+.r-name { font-family: "Noto Serif SC", "Songti SC", "SimSun", serif; color: #243f2f; font-size: 31px; letter-spacing: 5px; font-weight: 600; }
+.r-flavor { color: #68735d; font-size: 12.5px; font-style: italic; margin-top: 12px; }
+.r-weight { color: #6d7b63; font-size: 12px; }
+.r-weight b { color: #2e4c36; font-size: 24px; font-weight: 600; }
+.r-gain { color: #946f24; font-size: 24px; font-weight: 650; margin-top: 14px; }
+.r-combo { color: #a87b28; font-weight: 600; }
+.badge { border-radius: 12px; font-size: 9.5px; font-weight: 600; padding: 3px 10px; }
+.badge.new { background: #4c7c52; }
+.badge.huge { background: #8c6239; }
+#resultCard .bigbtn { background: linear-gradient(110deg, #2d5942, #3c6e53); color: #f8f3de; border-color: #284f3b; margin-top: 18px; border-radius: 8px; box-shadow: 0 6px 18px rgba(32, 68, 48, .25); }
+/* Equipment and achievements. */
+.section-intro { padding: 26px 0 24px; border-bottom: 1px solid var(--line); }
+.section-intro > .eyebrow { color: #a0b295; font-size: 8px; }
+.section-intro h1 { font: 400 clamp(23px, 2.5vw, 32px)/1.6 "Noto Serif SC", "Songti SC", "SimSun", serif; letter-spacing: 3px; margin-top: 12px; color: #e5ead6; }
+.section-intro p { color: #9ab093; font-size: 12px; margin-top: 8px; }
+.shop-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.shoprow { padding: 16px 18px; background: linear-gradient(135deg, #19362f, #132925); border-radius: 12px; gap: 15px; min-height: 116px; transition: border-color .2s, transform .2s, box-shadow .2s; }
+.shoprow:hover { border-color: rgba(190, 218, 192, .32); transform: translateY(-2px); }
+.shoprow.cur { border-color: #adc48e; background: linear-gradient(135deg, #274a37, #1b362b); box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(205, 232, 182, .14); }
+.shoprow.tier-3 { border-color: rgba(226, 192, 114, .36); }
+.equipment-art { flex: none; width: 72px; height: 72px; padding: 4px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, rgba(248, 242, 220, .13), rgba(18, 40, 36, .55)); border: 1px solid rgba(195, 218, 196, .18); display: grid; place-items: center; overflow: hidden; }
+.equipment-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+.shop-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.equip-tier { font-size: 9px; letter-spacing: 1px; padding: 1px 6px; border-radius: 4px; background: rgba(216, 188, 131, .14); color: #dfc790; border: 1px solid rgba(216, 188, 131, .28); }
+.shopinfo b { font-size: 15px; letter-spacing: 1px; }.shopinfo span { font-size: 11px; line-height: 1.7; }
+.achlist { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.achrow { background: linear-gradient(135deg, #17332b, #122723); opacity: .84; padding: 20px 22px; min-height: 112px; border-radius: 11px; }
+.achrow.done { opacity: 1; background: linear-gradient(135deg, #2d4731, #1c3429); border-color: #c7b072; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+.ach-seal { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px dashed rgba(168, 196, 175, .35); background: rgba(12, 28, 25, .45); color: #7e9c8c; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.ach-seal.done { border: 1.5px solid #e2c378; background: radial-gradient(circle at 35% 30%, #f6df9e, #b58d3d); color: #243626; font-size: 11px; font-weight: 700; box-shadow: 0 4px 12px rgba(226, 190, 102, .25); }
+.ach-seal.done b { font-size: 10px; line-height: 1; margin-top: 1px; }
+.ach-stamp { font-size: 9px; padding: 1px 7px; border-radius: 10px; background: rgba(226, 195, 120, .18); color: #f0d798; border: 1px solid rgba(226, 195, 120, .38); }
+.edition-label { color: #7f9b7f; margin-left: 14px; }
+.title-card { width: min(440px, 100%); padding: 29px 34px 25px; border-color: #97ab7f4d; background: #16352deb; backdrop-filter: blur(18px); border-radius: 15px; }
+.title-logo { margin: 23px 0 21px; background: #d5c38f; color: #234736; border-color: #e4d6b0; width: 55px; height: 55px; font-size: 43px; }
+.title-name { font-family: "Songti SC", "SimSun", serif; font-size: 49px; letter-spacing: 10px; }
+.title-sub { font-size: 12px; letter-spacing: 1px; margin-top: 18px; color: #b9c9ae; }
+.title-fish-preview { height: 100px; margin: -2px 0 1px; background: radial-gradient(ellipse, #a3b47b15, transparent 70%); }
+.title-fish-art { height: 100%; width: 100%; object-fit: contain; filter: drop-shadow(0 5px 5px #0003); }
+.title-tips { font-size: 10px; letter-spacing: .5px; color: #b3c3a0; margin-top: 18px; }
+.title-card .bigbtn { margin-top: 12px; }
+.title-kicker { font-size: 10px; color: #a6bf9c; letter-spacing: 2px; }
+@media (min-width: 1700px) { .cards { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 1120px) {
+  #topbar { gap: 13px; }.collection-pill { padding-right: 14px; }.gear { max-width: 165px; padding-left: 13px; }
+  .location-row > .eyebrow { display: none; }.location-row { gap: 10px; }.locchip { padding-inline: 13px; }
+  .reel-modes button { min-width: 62px; font-size: 10px; padding-inline: 6px; }
+  .book-intro { padding: 26px; }.book-intro h1 { font-size: 31px; }.book-intro > .eyebrow { font-size: 7px; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .shop-columns { gap: 16px; }.equipment-art { width: 58px; height: 58px; }.shoprow { flex-wrap: wrap; }.shoprow .shopinfo { min-width: 145px; }
+}
+@media (max-width: 800px) {
+  .gear, .nav-note { display: none; }.collection-pill { margin-left: auto; }.res { margin-left: 0; }.comfort-btn { font-size: 10px; width: 66px; }
+  #tabs { gap: 16px; justify-content: space-between; }.book-hero { grid-template-columns: 1fr 1fr; }
+  .book-intro { padding: 25px 22px; }.book-intro h1 { font-size: 27px; letter-spacing: 2px; }.book-intro p { font-size: 10px; }
+  .hero-fish { height: 250px; }.book-hero-art .plate-label { font-size: 6px; left: 15px; }.hero-caption { font-size: 8px; left: 12px; right: 12px; }.hero-caption i { margin-inline: 4px; }
+  .book-select > span { display: none; }.book-select { padding-inline: 8px; }.book-select select { font-size: 10px; }
+  #specimenCard { grid-template-columns: 1fr 1fr; }.specimen-content { padding: 60px 22px 22px; }.specimen-actions button { padding-inline: 6px; }
+  .fishing-steps { gap: 10px; }.fishing-steps > div { gap: 7px; }.fishing-steps span { font-size: 10px; }.fishing-steps small { font-size: 8px; }
+}
+@media (max-width: 700px) {
+  #app { padding-inline: 13px; }#topbar { min-height: 68px; padding: 9px 0; flex-wrap: nowrap; gap: 9px; }.brand { font-size: 18px; letter-spacing: 1px; }.brand-sub { font-size: 6px; letter-spacing: 1px; }.brand-mark { width: 31px; height: 31px; font-size: 24px; }
+  .collection-pill { display: none; }.res { margin-left: auto; font-size: 15px; }.topbar-tools { gap: 3px; }.comfort-btn { width: 58px; font-size: 9px; padding-inline: 3px; }.iconbtn { min-width: 38px; width: 38px; height: 42px; }
+  #tabs { min-height: 53px; gap: 5px; }.tab { font-size: 11px; gap: 5px; padding: 15px 1px; }.tab-index { font-size: 7px; }
+  .location-row { flex-wrap: wrap; gap: 7px; padding-bottom: 11px; }#locbar { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }#locbar::-webkit-scrollbar { display: none; }.locchip { flex: none; white-space: nowrap; font-size: 10px; min-height: 38px; padding: 7px 12px; }.locchip.locked b { font-size: 8px; }
+  .reel-modes { margin-left: 0; padding: 2px; }.reel-modes button { min-height: 32px; min-width: 72px; font-size: 10px; }
+  #sceneWrap { height: clamp(310px, calc(100svh - 420px), 530px); border-radius: 10px; }
+  .scene-topline { top: 10px; left: 10px; right: 10px; gap: 5px; }#statusTip { font-size: 10px; padding: 8px 11px; line-height: 1.5; border-radius: 8px; }#weatherChip { padding: 8px; font-size: 9px; border-radius: 8px; }
+  .spot-label { left: 17px; bottom: 30px; }.spot-label strong { font-size: 24px; letter-spacing: 3px; margin-block: 6px 3px; }.spot-label p { font-size: 8px; max-width: 240px; }.spot-label .eyebrow { font-size: 6px; letter-spacing: 1px; }.scene-caption { left: 17px; font-size: 5px; bottom: 12px; }
+  #fightbar { left: 50%; top: auto; bottom: 8px; width: min(344px, calc(100% - 10px)); padding: 0; transform: translateX(calc(-50% + var(--tug-shift, 0px))); gap: 0; }#fightTrack { height: auto; min-height: 0; aspect-ratio: 460 / 244; }#fightHint { font-size: 9.5px; }#fightFish { width: 46px; height: 28px; }.fight-fish-art { width: 44px; height: 26px; }
+  #biteCountdown { width: 174px; padding: 12px 16px; top: 26%; }#biteCountdown > span { font-size: 20px; }#chargeWrap { bottom: 25px; width: 75%; padding: 13px 16px; }#chargeAmount { font-size: 22px; }
+  .cast-console { position: sticky; bottom: 0; z-index: 12; background: linear-gradient(180deg, #102727f5, #102727); display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 0 10px; border-bottom: 1px solid var(--line); }.cast-instructions { width: 100%; }.cast-instructions .eyebrow, .cast-instructions p { display: none; }.cast-instructions strong { font-size: 13px; letter-spacing: .5px; }.cast-action { width: 100%; min-width: 0; }.control-hint { font-size: 8px; margin-top: 5px; line-height: 13px; }#actionBtn { min-height: 51px; font-size: 15px; }
+  .fishing-steps { gap: 6px; padding-block: 12px; border-top: 0; }.fishing-steps > div { gap: 6px; flex: 1; }.fishing-steps > i { display: none; }.fishing-steps b { width: 23px; height: 23px; font-size: 8px; }.fishing-steps span { font-size: 9px; letter-spacing: 0; }.fishing-steps small { display: none; }.edition-label { display: none; }.app-footer { font-size: 6px; padding-top: 10px; }
+  .book-hero { grid-template-columns: 1fr; margin-top: 2px; margin-bottom: 18px; }.book-intro { padding: 24px 23px 18px; }.book-intro > .eyebrow { font-size: 7px; letter-spacing: 1px; }.book-intro h1 { font-size: 28px; margin-block: 11px; }.book-intro h1 br { display: none; }.book-intro > p { font-size: 10px; }.book-intro > p br { display: none; }.book-progress { margin-top: 12px; max-width: none; }.book-progress strong { font-size: 25px; }.book-intro .pbar { max-width: none; }
+  .book-hero-art { min-height: 175px; padding: 12px 20px 25px; border-top: 1px solid #a7b08f26; }.book-hero-art::before { inset: 18px 42px; }.hero-fish { height: 165px; max-width: 360px; }.book-hero-art .plate-label { top: 13px; left: 15px; font-size: 6px; }.hero-caption { bottom: 14px; font-size: 8px; }
+  .book-toolbar { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }.book-search { flex: 1 1 100%; min-height: 46px; }.book-search input { font-size: 12px; }.book-select { flex: 1; }.book-select select { width: 100%; max-width: none; font-size: 11px; min-height: 42px; }.book-habitats { gap: 5px; }.book-habitats button { font-size: 10px; padding-inline: 13px; min-height: 38px; }.book-result-count { font-size: 9px; line-height: 1.7; margin-top: 10px; }
+  .collection-section { margin-top: 22px; }.collection-heading h2 { font-size: 20px; }.collection-heading .eyebrow { font-size: 6px; }.collection-heading > span { font-size: 9px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }.fcard { padding: 10px 10px 12px; border-radius: 8px; min-height: 199px; }.fc-number { font-size: 6px; letter-spacing: .7px; }.fc-state { font-size: 7px; padding-inline: 5px; }.fc-illustration { height: 125px; }.fish-art { height: 122px; max-width: 210px; }.fc-name { font-size: 14px; letter-spacing: .5px; }.fc-meta { font-size: 7px; margin-top: 4px; }.fc-rank { font-size: 7px; padding: 2px 5px; }.fc-caption { padding-top: 8px; gap: 3px; }.specimen-rule { bottom: 4px; }
+  #specimenMask { padding: 14px; }#specimenCard { grid-template-columns: 1fr; max-height: calc(100svh - 28px); border-radius: 11px; }.specimen-art { min-height: 235px; padding: 30px 10px 27px; }.specimen-fish-art { height: 200px; max-width: 400px; }.specimen-art .plate-label { top: 18px; left: 18px; font-size: 7px; }.specimen-art-note { bottom: 16px; font-size: 8px; }.specimen-content { padding: 24px; }#specimenTitle { font-size: 29px; margin-top: 10px; }.specimen-stats { grid-template-columns: repeat(3, 1fr); gap: 7px; padding-block: 18px; }.specimen-stats b { font-size: 12px; }.specimen-stats span { font-size: 8px; }.specimen-hint { padding-block: 15px; font-size: 10px; }
+  .shop-columns, .achlist { grid-template-columns: 1fr; gap: 12px; }.shop-columns { gap: 0; }.shoprow { flex-wrap: nowrap; gap: 12px; padding: 14px 12px; min-height: 100px; }.shoprow .shopinfo { min-width: 0; }.equipment-art { width: 46px; height: 53px; }.shopinfo b { font-size: 13px; }.shopinfo span { font-size: 10px; }.tag { font-size: 9px; padding-inline: 8px; }button.buy { font-size: 10px; padding-inline: 11px; }.shop-note { font-size: 10px; line-height: 1.9; }.achrow { min-height: 98px; padding: 17px; }.section-intro { padding-top: 21px; }.section-intro h1 { font-size: 24px; letter-spacing: 1px; }.section-intro p { font-size: 11px; line-height: 1.8; }
+  #titleOverlay { padding: 20px; }.title-card { padding: 25px 27px 22px; max-height: calc(100svh - 40px); }.title-name { font-size: 42px; }.title-logo { margin-block: 19px; }.title-sub { font-size: 11px; margin-top: 14px; }.title-fish-preview { height: 83px; }.title-edition { font-size: 7px; }.title-tips { font-size: 9px; line-height: 1.9; margin-top: 15px; }.title-card .bigbtn { min-height: 50px; }.title-second { min-height: 44px; font-size: 11px; }
+  #resultCard { padding: 24px 21px 20px; }.r-fish-art { height: min(185px, 24svh); }.r-name { font-size: 28px; }
+}
+@media (max-width: 370px) {
+  .brand-mark { display: none; }.brand { font-size: 17px; }.brand-sub { font-size: 5px; }.comfort-btn { width: 51px; font-size: 8px; }.res { font-size: 13px; }.iconbtn { width: 36px; min-width: 36px; }.tab { font-size: 10px; }.tab-index { display: none; }
+  .fcard { padding-inline: 8px; }.fc-name { font-size: 13px; }.fc-meta { font-size: 6.5px; }.fc-illustration { height: 110px; }.fish-art { height: 109px; }.fcard { min-height: 186px; }.book-intro h1 { font-size: 25px; }.specimen-content { padding: 20px; }.specimen-stats { grid-template-columns: 1fr 1fr; }
+}
+@media (max-height: 700px) and (min-width: 701px) { #sceneWrap { height: 360px; }.title-card { padding-block: 22px; }.title-logo { display: none; }.title-fish-preview { height: 72px; }.title-name { font-size: 40px; }.title-sub { margin-top: 12px; }.title-tips { margin-top: 12px; } }
+
+
+/* V6: Crest medallion, postcard location chips, depth gauge, weight ruler, medals & poster action. */
+.brand-mark.has-crest, .title-logo.has-crest { padding: 0; border: 0; background: none; transform: none; overflow: visible; }
+.crest-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+.title-triptych { display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; padding: 4px 0; }
+.triptych-item { flex: 1; height: 100%; display: grid; place-items: center; min-width: 0; }
+.triptych-item.item-0 .title-fish-art { transform: scale(1.08); }
+.triptych-item.item-1 .title-fish-art, .triptych-item.item-2 .title-fish-art { opacity: .88; transform: scale(.92); }
+
+.locchip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; }
+.loc-thumb { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(235, 224, 182, .45); flex: none; box-shadow: 0 2px 5px rgba(0, 0, 0, .28); }
+.locchip.locked .loc-thumb { filter: grayscale(.65) brightness(.78); border-color: rgba(165, 192, 182, .25); }
+.loc-tally { font-size: 9.5px; padding: 1px 6px; border-radius: 10px; background: rgba(10, 28, 25, .45); color: #b7ccb9; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.loc-tally.full { background: rgba(232, 194, 102, .22); color: #ffe39c; border: 1px solid rgba(232, 194, 102, .38); }
+
+#fightbar.near-win #fishStamAmount { color: #ffe694; font-weight: 700; }
+#fightbar.in .arc-zone { filter: drop-shadow(0 0 6px rgba(146, 240, 172, .55)); }
+#fightbar.high-tension .arc-fill-tension { filter: drop-shadow(0 0 7px rgba(255, 76, 48, .75)); }
+#chargeAmount small { font-size: 11px; color: #c9d8c5; font-weight: 400; margin-left: 4px; }
+
+.book-hero-actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.poster-btn { min-height: 38px; padding: 7px 15px; border-radius: 20px; border: 1px solid #9aa988; background: linear-gradient(110deg, #325441, #244032); color: #f4efe0; font-size: 11.5px; letter-spacing: 1px; box-shadow: 0 4px 12px rgba(34, 62, 46, .16); transition: filter .18s, transform .18s; }
+.poster-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.habitat-crown { display: inline-block; margin-left: 10px; padding: 2px 9px; border-radius: 12px; font-size: 11px; font-family: system-ui, sans-serif; background: rgba(230, 192, 104, .18); color: #f5da92; border: 1px solid rgba(230, 192, 104, .36); vertical-align: middle; letter-spacing: 1px; }
+
+.weight-ruler { padding: 12px 14px; margin-top: 12px; border-radius: 9px; background: rgba(154, 166, 134, .12); border: 1px solid rgba(152, 164, 132, .25); }
+.wr-head { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5px; color: #6c7860; margin-bottom: 8px; }
+.wr-head span:last-child { font-weight: 600; color: #3c5942; }
+.wr-track { position: relative; height: 7px; border-radius: 4px; background: #dad6c2; overflow: visible; }
+.wr-normal { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px 0 0 4px; background: linear-gradient(90deg, #89ad86, #5c8a66); }
+.wr-king { position: absolute; right: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(-45deg, #dfc278 0 4px, #cda958 4px 8px); opacity: .75; }
+.wr-pin { position: absolute; top: 50%; width: 13px; height: 13px; border-radius: 50%; background: #2c593e; border: 2px solid #fffdf5; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0, 0, 0, .28); }
+.wr-pin.king { background: #c98a24; }
+
+.journal-record-card { display: flex; align-items: center; gap: 22px; margin-top: 16px; padding: 18px 24px; border-radius: 12px; border: 1px solid rgba(224, 192, 118, .35); background: radial-gradient(ellipse at 12% 50%, rgba(242, 208, 128, .14), transparent 55%), linear-gradient(135deg, #1d3c33, #132925); }
+.jr-art { flex: none; width: 138px; height: 92px; padding: 8px; border-radius: 10px; background: radial-gradient(ellipse, #fffdf4 10%, #eae4d0 85%); border: 1px solid #d5c79e; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.jr-fish-img { max-width: 120px; max-height: 76px; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(40, 52, 30, .2)); }
+.jr-info { min-width: 0; }
+.jr-info .eyebrow { color: #dec483; font-size: 8.5px; }
+.jr-info strong { display: block; margin-top: 4px; font: 600 22px/1.4 "Noto Serif SC", "Songti SC", serif; color: #f2eedb; letter-spacing: 2px; }
+.jr-info strong em { font-style: normal; font-size: 16px; color: #f5d68a; margin-left: 8px; font-family: system-ui, sans-serif; }
+.jr-info p { margin-top: 4px; font-size: 11.5px; color: #a8bead; }
+
+.ach-medal { flex: none; width: 54px; height: 54px; display: grid; place-items: center; }
+.ach-medal img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .32)); }
+.ach-medal.done img { filter: drop-shadow(0 4px 12px rgba(236, 196, 98, .32)); }
+
+@media (max-width: 700px) {
+  .loc-thumb { width: 20px; height: 20px; }
+  .locchip { padding: 6px 11px 6px 7px; gap: 6px; }
+  #fightbar { width: min(344px, calc(100% - 10px)); bottom: 8px; padding: 0; }
+  .journal-record-card { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; }
+  .jr-art { width: 100%; height: 96px; }
+  .ach-medal { width: 46px; height: 46px; }
+}
+
+/* ===== V7: 《目标！钓鱼大师：挑战世界篇》世界航线地图、对口饵盒与爷爷挑战信件 (PC & Mobile) ===== */
+button, .locchip, .bait-chip, .world-map-btn, .boss-clue-chip, .tab, .iconbtn { touch-action: manipulation; }
+.location-row { align-items: center; gap: 10px; padding-bottom: 8px; }
+#locbar { flex: 1 1 280px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+#locbar::-webkit-scrollbar { height: 4px; }
+.locchip { flex: none; white-space: nowrap; }
+
+.world-map-btn { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 15px; border-radius: 22px; border: 1px solid #d6bd82; background: linear-gradient(120deg, #2b4d3e, #1a372f); color: #f6eed9; font-size: 12px; font-weight: 600; letter-spacing: .5px; box-shadow: 0 4px 14px rgba(0, 0, 0, .24); transition: filter .18s, transform .18s; }
+.world-map-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.letter-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 10px; background: #4a7862; color: #f3f7ec; font-size: 10px; font-weight: 700; }
+.letter-badge.claimable { background: #e04f3a; color: #fff; box-shadow: 0 0 10px rgba(240, 92, 68, .65); animation: warningPulse .65s ease-in-out infinite alternate; }
+
+/* 水边对口鱼饵快切栏 */
+.tackle-strip { display: flex; align-items: center; gap: 10px; padding: 0 0 11px; min-width: 0; }
+.tackle-label { flex: none; font-size: 10px; letter-spacing: 1.5px; color: #96b09d; }
+#baitBar { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#baitBar::-webkit-scrollbar { display: none; }
+.bait-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 12px; border-radius: 18px; border: 1px solid rgba(164, 198, 178, .25); background: rgba(14, 34, 32, .72); color: #bed0c3; font-size: 11px; white-space: nowrap; transition: border-color .16s, background .16s; }
+.bait-chip:hover { border-color: #93bba0; background: #193b35; }
+.bait-chip.active { background: #dfd8b8; border-color: #efe5bd; color: #223b2f; font-weight: 650; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); }
+.bait-chip.locked { opacity: .78; border-style: dashed; color: #8da499; }
+.bait-chip.locked b { color: #d8be82; font-size: 10px; margin-left: 2px; font-weight: 600; }
+.bait-chip.locked.canbuy { border-color: #cbb06e; color: #ebd9a8; opacity: .95; }
+
+.boss-clue-chip { flex: 0 1 auto; max-width: min(390px, 44vw); min-height: 34px; padding: 5px 13px; border-radius: 18px; border: 1px solid rgba(232, 128, 98, .42); background: rgba(72, 28, 24, .55); color: #ffd9c7; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: filter .16s; }
+.boss-clue-chip b { color: #ffe59e; font-weight: 650; }
+.boss-clue-chip:hover { filter: brightness(1.12); }
+.boss-clue-chip.done { border-color: rgba(136, 204, 152, .42); background: rgba(24, 58, 42, .6); color: #c7ecd0; }
+
+/* 红鱼 BOSS 卡片与战斗光效 */
+.fcard.is-boss { border-color: #cf6e55 !important; background-image: radial-gradient(ellipse at 50% 38%, #fff8f2, #f8ece4 74%); }
+.fcard.is-boss.collected { border-color: #de583e !important; box-shadow: 0 8px 24px rgba(218, 86, 58, .22), inset 0 0 0 1px rgba(255, 222, 192, .8); }
+.fc-rank.boss-rank, .badge.boss { background: linear-gradient(110deg, #b83226, #df6838) !important; color: #fff8ea !important; border: 0 !important; }
+#resultCard.boss-card { border-color: #de6648; box-shadow: 0 28px 95px rgba(0, 0, 0, .62), 0 0 46px rgba(235, 102, 68, .32), inset 0 0 0 4px rgba(255, 248, 236, .82); }
+#fightbar.boss-fight { border-color: rgba(242, 128, 92, .68); }
+button.buy.equip-bait { background: #2c5b46; border-color: #6ea889; color: #e9f6ec; }
+button.buy.equip-bait:hover { background: #377056; }
+
+/* 世界航线大地图与爷爷挑战信件弹窗 */
+#worldMask { position: fixed; inset: 0; z-index: 68; padding: 20px; display: flex; align-items: center; justify-content: center; background: rgba(5, 18, 20, .82); backdrop-filter: blur(10px); }
+#worldCard { position: relative; width: min(980px, 100%); max-height: calc(100svh - 40px); overflow-y: auto; padding: 26px 28px 28px; border-radius: 16px; border: 1px solid rgba(214, 194, 142, .45); background: linear-gradient(165deg, #173631, #0d2222); color: #e8efe4; box-shadow: 0 28px 95px rgba(0, 0, 0, .62); animation: popin .18s ease-out; }
+#worldCard .world-close { background: rgba(18, 42, 38, .92); color: #e5ead8; border-color: rgba(210, 198, 158, .38); }
+.world-modal-head .eyebrow { font-size: 8.5px; letter-spacing: 2px; color: #cbb987; }
+.world-modal-head h2 { margin-top: 6px; font: 500 26px/1.4 "Songti SC", "SimSun", serif; letter-spacing: 3px; color: #f6f2e2; }
+.world-modal-head h2 small { font-size: 13px; color: #f0d288; margin-left: 10px; font-family: system-ui, sans-serif; letter-spacing: 1px; }
+
+.world-map-stage { position: relative; width: 100%; aspect-ratio: 16 / 8.6; min-height: 230px; margin-top: 16px; border-radius: 13px; border: 1px solid rgba(186, 214, 196, .30); overflow: hidden; box-shadow: inset 0 0 40px rgba(0, 0, 0, .42); }
+.world-map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wmap-pin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 22px; border: 1px solid rgba(196, 222, 204, .42); background: rgba(10, 28, 28, .88); color: #e8f0e4; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); transition: transform .16s, border-color .16s; z-index: 2; }
+.wmap-pin:hover { transform: translate(-50%, -54%) scale(1.04); border-color: #f2d588; z-index: 4; }
+.wmap-pin.active { border-color: #ffe08a; background: linear-gradient(120deg, #355c47, #1f3e32); box-shadow: 0 0 20px rgba(246, 212, 118, .45); z-index: 3; }
+.wmap-pin.locked { opacity: .82; border-style: dashed; }
+.wmap-pin.locked.canbuy { border-color: #e6c16c; opacity: .98; }
+.wmap-pin-ring { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; border: 1.5px solid #e4cf96; flex: none; display: grid; place-items: center; background: #16332f; }
+.wmap-pin-ring img { width: 100%; height: 100%; object-fit: cover; }
+.wmap-pin.locked .wmap-pin-ring img { filter: grayscale(.7); }
+.wmap-pin-tag { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; white-space: nowrap; }
+.wmap-pin-tag b { font-size: 11px; font-weight: 600; color: #f5f2e2; }
+.wmap-pin-tag small { font-size: 9.5px; color: #b5cbbd; }
+.wmap-pin.active .wmap-pin-tag small, .wmap-pin.canbuy .wmap-pin-tag small { color: #ffe094; }
+
+.world-letters-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 22px 0 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(180, 210, 192, .16); }
+.world-letters-head .eyebrow { color: #dfc484; font-size: 9px; letter-spacing: 1.8px; }
+.world-letters-head > span:last-child { font-size: 11px; color: #9ab5a4; }
+
+.grandpa-letters-list { display: flex; flex-direction: column; gap: 12px; }
+.letter-card { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(176, 206, 188, .22); background: rgba(11, 28, 27, .68); }
+.letter-card.focus-letter { border-color: rgba(236, 202, 122, .55); background: rgba(24, 48, 42, .78); }
+.letter-card.ready { border-color: #e8b85c; box-shadow: 0 0 22px rgba(236, 188, 92, .22); }
+.letter-card.done { opacity: .88; border-color: rgba(128, 192, 146, .38); }
+.letter-boss-art { flex: none; width: 116px; padding: 8px 6px 6px; border-radius: 10px; background: radial-gradient(ellipse, #fffaf0 10%, #eae2cc 88%); border: 1px solid #d5c59c; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.letter-fish-img { width: 100px; height: 60px; object-fit: contain; }
+.letter-bait-tag { font-size: 9.5px; font-weight: 600; color: #6e3620; background: rgba(232, 168, 96, .28); padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
+.letter-body { flex: 1; min-width: 0; }
+.letter-kicker { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: #9db8a7; }
+.letter-kicker b { color: #f2cf82; }
+.letter-body h3 { margin-top: 3px; font-size: 15px; font-weight: 600; color: #f4f1df; }
+.letter-body p { margin-top: 4px; font-size: 11.5px; line-height: 1.65; color: #b7cbbd; }
+.letter-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 9px; font-size: 11px; color: #9cb6a5; }
+.letter-foot strong { color: #ffb399; }
+.letter-btn { min-height: 36px; padding: 6px 14px; border-radius: 18px; border: 1px solid #7aa38a; background: #224638; color: #eaf4ec; font-size: 11.5px; font-weight: 600; }
+.letter-btn.claim { background: linear-gradient(110deg, #d89b3c, #f2cb72); border-color: #ffe39e; color: #262015; box-shadow: 0 4px 14px rgba(238, 188, 86, .32); }
+.letter-btn.unlock { background: rgba(24, 42, 38, .8); border-color: rgba(168, 196, 180, .3); color: #9eb5a8; }
+.letter-btn.unlock.canbuy { border-color: #dfc074; color: #f6dfa0; }
+.letter-stamp { font-size: 11px; font-weight: 600; color: #9be0b2; padding: 4px 10px; border-radius: 14px; background: rgba(68, 146, 98, .22); border: 1px solid rgba(122, 206, 150, .38); }
+
+@media (max-width: 760px) {
+  .location-row { gap: 6px; padding-bottom: 6px; }
+  .tackle-strip { flex-wrap: wrap; gap: 5px; padding-bottom: 7px; }
+  .tackle-label { display: none; }
+  #baitBar { flex: 1 1 100%; }
+  .bait-chip { min-height: 31px; padding: 3px 9px; font-size: 10px; }
+  .boss-clue-chip { max-width: 100%; width: 100%; min-height: 30px; padding: 3px 11px; font-size: 10px; text-align: left; }
+  #view-fish:has(#sceneWrap:not([data-phase="idle"])) .boss-clue-chip { display: none; }
+  #sceneWrap { height: clamp(295px, calc(100svh - 422px), 455px); }
+  .world-map-btn { min-height: 34px; padding: 4px 11px; font-size: 10.5px; }
+  #worldMask { padding: 10px; }
+  #worldCard { padding: 18px 14px 20px; max-height: calc(100svh - 20px); }
+  .world-modal-head h2 { font-size: 20px; }
+  .world-modal-head h2 small { display: block; margin: 4px 0 0; font-size: 11.5px; }
+  .world-map-stage { aspect-ratio: 16 / 11; min-height: 215px; }
+  .wmap-pin { flex-direction: column; padding: 3px 5px; gap: 2px; border-radius: 10px; background: rgba(10, 28, 28, .90); }
+  .wmap-pin-ring { width: 22px; height: 22px; }
+  .wmap-pin-tag { align-items: center; text-align: center; }
+  .wmap-pin-tag b { font-size: 8.5px; }
+  .wmap-pin-tag small { font-size: 7.5px; }
+  .letter-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .letter-boss-art { width: 100%; flex-direction: row; justify-content: space-between; padding: 6px 12px; }
+  .letter-fish-img { width: 84px; height: 48px; }
+}

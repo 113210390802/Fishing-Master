@@ -1,0 +1,2 @@
+本目录存放高精手绘水彩场景底图 (scenes/*.webp) 与 42 种博物图鉴透明精灵 (specimens/*.webp)。
+同时已编译进 js/art-bundle.js (Data URI)，确保双击 index.html (file:// 协议) 离线即玩且无 Canvas 跨域污染。

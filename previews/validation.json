@@ -1,0 +1,24 @@
+{
+  "checks": 40,
+  "errors": [],
+  "screenshots": [
+    "all-illustrations.png",
+    "catch-result.png",
+    "desktop-collection.png",
+    "desktop-fishing.png",
+    "desktop-reeling.png",
+    "desktop-shop.png",
+    "desktop-world-map.png",
+    "mobile-collection.png",
+    "mobile-detail.png",
+    "mobile-fishing.png",
+    "mobile-reeling.png",
+    "mobile-world-map.png",
+    "mountain-lake.png",
+    "scene-amazon.png",
+    "scene-hawaii.png",
+    "scene-ryugu.png",
+    "sea-dock.png",
+    "specimen-detail.png"
+  ]
+}

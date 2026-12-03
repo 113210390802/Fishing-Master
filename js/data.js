@@ -1,0 +1,253 @@
+"use strict";
+/* ===== 目标！钓鱼大师：挑战世界篇 · 游戏核心数据 ===== */
+
+/* 稀有度 */
+const RARITY = {
+  T:   { name: "遗物", color: "#8a9aa0" },
+  N:   { name: "普通", color: "#5eb85e" },
+  R:   { name: "稀有", color: "#4f9cf9" },
+  SR:  { name: "史诗", color: "#a569f0" },
+  SSR: { name: "传说", color: "#f5a623" },
+};
+
+/* 鱼竿(索引即等级) zone:收线绿区加宽(比例) waitCut:等待缩短 biteMs:咬钩窗口加成 breakRes:抗爆竿/防切线韧性 */
+const RODS = [
+  { name: "竹制溪流竿",       price: 0,     desc: "爷爷传授的入门手竿，轻巧柔韧，适合清流练手（抗爆韧性 1.0×）。",             zone: 0,    waitCut: 0,    biteMs: 0,   breakRes: 1.00 },
+  { name: "碳纤路亚竿",       price: 450,   desc: "高弹性交叉碳布！等待 −8%，窗口 +0.1s，绿弧 +3%，抗爆韧性 1.2×。",          zone: 0.03, waitCut: 0.08, biteMs: 100, breakRes: 1.18 },
+  { name: "亚马逊重型雷强竿", price: 1800,  desc: "专为雨林巨物打造！等待 −15%，窗口 +0.2s，绿弧 +6%，抗爆韧性 1.4×。",       zone: 0.06, waitCut: 0.15, biteMs: 200, breakRes: 1.38 },
+  { name: "远洋深海船钓竿",   price: 6500,  desc: "重型滚轮导环抗巨浪！等待 −22%，窗口 +0.3s，绿弧 +9%，抗爆韧性 1.6×。",     zone: 0.09, waitCut: 0.22, biteMs: 300, breakRes: 1.60 },
+  { name: "世界名人·龙宫神竿", price: 22000, desc: "挑战世界毕业神竿！等待 −28%，窗口 +0.4s，绿弧 +13%，抗爆韧性 1.9×。",     zone: 0.13, waitCut: 0.28, biteMs: 400, breakRes: 1.90 },
+];
+
+/* 对口鱼饵(购买后永久解锁进饵盒，可在水边随时自由切换以针对不同洲的稀有红鱼!) */
+const BAITS = [
+  { id: "worm",   name: "红蚯蚓",       emoji: "🪱", price: 0,    desc: "万能天然基础饵，淡水与近岸常见鱼通吃。" },
+  { id: "shrimp", name: "活南极磷虾",   emoji: "🦐", price: 350,  desc: "鲜甜海味！腔棘鱼、湄公巨鲶、巨口鲨与乌贼龙虾最爱。" },
+  { id: "frog",   name: "雷蛙拟饵",     emoji: "🐸", price: 1200, desc: "水面系泳姿逼真！巨骨舌鱼、黄金河虎、鳄雀鳝与狗鱼最爱。" },
+  { id: "meat",   name: "特制鲜肉块",   emoji: "🥩", price: 3200, desc: "浓烈血腥诱惑！尼斯湖怪鱼、红肚食人鱼、大白鲨最爱。" },
+  { id: "lure",   name: "大师幻彩路亚", emoji: "✨", price: 8500, desc: "折射七彩炫光！蓝枪鱼、樱鳟王、黄金神鲷与深渊魔神鱼最爱。" },
+];
+
+/* 稀有度基础权重(按已解锁最高鱼饵等级 0..4) */
+const RARITY_W = [
+  { N: 62, R: 26, SR: 9,  SSR: 3 },
+  { N: 56, R: 29, SR: 11, SSR: 4 },
+  { N: 50, R: 31, SR: 13, SSR: 6 },
+  { N: 45, R: 32, SR: 15, SSR: 8 },
+  { N: 40, R: 33, SR: 17, SSR: 10 },
+];
+
+/* 七大世界巡回钓场 (致敬《目标！钓鱼大师：挑战世界篇》全球赛区与隐藏龙宫)
+ * mapX / mapY: 世界航线大地图百分比坐标 */
+const LOCATIONS = [
+  {
+    id: "shimanto", name: "日本·四万十川", short: "四万十川", region: "东亚起点", flag: "🇯🇵",
+    emoji: "🌸", price: 0, scene: "shimanto", mapX: 81, mapY: 28,
+    desc: "日本最后的清流，樱瓣随碧波轻淌，香鱼与幻之樱鳟栖息于此。",
+    weathers: ["sunny", "sunny", "rain", "fog"],
+  },
+  {
+    id: "mekong", name: "东南亚·湄公大河", short: "湄公大河", region: "亚洲巡回", flag: "🌏",
+    emoji: "🛶", price: 600, scene: "mekong", mapX: 68, mapY: 52,
+    desc: "热带暮色洒满金色河湾，浑厚深潭下潜伏着数百斤的淡水巨鲶。",
+    weathers: ["sunny", "rain", "rain", "fog"],
+  },
+  {
+    id: "amazon", name: "南美·亚马逊秘境", short: "亚马逊河", region: "南美雨林", flag: "🇧🇷",
+    emoji: "🌴", price: 2400, scene: "amazon", mapX: 31, mapY: 64,
+    desc: "巨木藤蔓与王莲交织的翡翠洪流，黄金河虎与巨骨舌鱼在此称霸。",
+    weathers: ["sunny", "rain", "storm", "fog"],
+  },
+  {
+    id: "lochness", name: "欧洲·尼斯湖古堡", short: "尼斯湖", region: "英伦高地", flag: "🇬🇧",
+    emoji: "🏰", price: 6000, scene: "lochness", mapX: 47, mapY: 24,
+    desc: "苏格兰高地残堡笼罩在冷雾中，幽暗冰湖深处流传着远古水怪传说。",
+    weathers: ["fog", "fog", "rain", "storm"],
+  },
+  {
+    id: "hawaii", name: "北美·夏威夷碧海", short: "夏威夷", region: "太平洋群岛", flag: "🇺🇸",
+    emoji: "🏝️", price: 13000, scene: "hawaii", mapX: 14, mapY: 46,
+    desc: "火山椰影映衬着琉璃珊瑚礁，外海断层是蓝枪鱼与白鲨王的猎场。",
+    weathers: ["sunny", "sunny", "rain", "storm"],
+  },
+  {
+    id: "capetown", name: "非洲·开普敦深洋", short: "开普敦", region: "好望角海沟", flag: "🇿🇦",
+    emoji: "🗼", price: 25000, scene: "capetown", mapX: 52, mapY: 80,
+    desc: "两洋交汇的怒涛与灯塔夜色，深渊海沟藏着三亿年前的活化石腔棘鱼。",
+    weathers: ["sunny", "storm", "storm", "fog"],
+  },
+  {
+    id: "ryugu", name: "幻境·海底龙宫", short: "海底龙宫", region: "终局神域", flag: "🐉",
+    emoji: "🏯", price: 50000, scene: "ryugu", mapX: 85, mapY: 72,
+    desc: "唯有世界名手方能踏足的珊瑚琉璃宫阙，黄金神鲷与魔神鱼在此镇守！",
+    weathers: ["sunny", "fog", "storm", "rain"],
+  },
+];
+
+/* 天气:rareMul 稀有权重乘子 biteMul 咬钩等待乘子 winMul 咬钩窗口乘子 wMul 重量乘子 drainMul 收线消耗乘子 */
+const WEATHERS = {
+  sunny: { name: "晴朗", emoji: "☀️", rareMul: 1,    biteMul: 1,    winMul: 1,    wMul: 1,    drainMul: 1,    desc: "风平浪静，适合熟悉各地鱼情。" },
+  rain:  { name: "阵雨", emoji: "🌧️", rareMul: 1.5,  biteMul: 0.96, winMul: 1,    wMul: 1.05, drainMul: 1,    desc: "雨水增氧鱼口大开！史诗/传说概率 +50%。" },
+  storm: { name: "雷暴", emoji: "⛈️", rareMul: 1.85, biteMul: 0.72, winMul: 0.88, wMul: 1.1,  drainMul: 1.12, desc: "巨浪翻涌！传说与红鱼 Boss 概率暴涨，但控竿更难！" },
+  fog:   { name: "浓雾", emoji: "🌫️", rareMul: 0.9,  biteMul: 1.05, winMul: 1.1,  wMul: 1.25, drainMul: 0.98, desc: "迷雾藏巨物！鱼体重量 +25%，水怪级大鱼偏爱雾境。" },
+};
+
+/* 远投深水区:力度阈值与加成 */
+const DEEP_POWER = 0.72;
+const DEEP_RARE_MUL = 1.55;
+
+/* 双体力拔河对抗参数(按稀有度; BOSS 为各赛区招牌红鱼强化档) */
+const FIGHT = {
+  T:    { zoneH: 0.42, fishV: 0.25, dart: 0.55, dartMin: 0.35, fill: 0.95, drain: 0.18, start: 0.40, biteMs: 1500, feel: "⚓ 挂到远洋遗物了？" },
+  N:    { zoneH: 0.30, fishV: 0.50, dart: 0.40, dartMin: 0.22, fill: 0.62, drain: 0.46, start: 0.35, biteMs: 1300, feel: "🐟 稳住摇轮消耗鱼力" },
+  R:    { zoneH: 0.24, fishV: 0.60, dart: 0.35, dartMin: 0.16, fill: 0.48, drain: 0.58, start: 0.30, biteMs: 1150, feel: "🐟 力道不小，跟紧别松！" },
+  SR:   { zoneH: 0.19, fishV: 0.74, dart: 0.32, dartMin: 0.13, fill: 0.40, drain: 0.66, start: 0.27, biteMs: 1000, feel: "🔥 名鱼狂冲，满弓顶住！" },
+  SSR:  { zoneH: 0.15, fishV: 0.88, dart: 0.34, dartMin: 0.10, fill: 0.34, drain: 0.74, start: 0.25, biteMs: 900,  feel: "⚡ 传说巨物狂飙！！" },
+  BOSS: { zoneH: 0.14, fishV: 0.92, dart: 0.36, dartMin: 0.09, fill: 0.31, drain: 0.78, start: 0.24, biteMs: 880,  feel: "👑 悬赏红鱼 BOSS 觉醒！" },
+};
+
+/* 世界鱼类图鉴(48 种跨国名鱼，每赛区含 1 条原作招牌「悬赏红鱼 BOSS」) */
+const FISHES = [
+  // ---- 1. 日本·四万十川 (shimanto) ----
+  { id: "minnow",      name: "溪哥白条",     emoji: "🐟", loc: "shimanto", rarity: "N",   prefBait: "worm",   wMin: 0.03, wMax: 0.25, base: 10,  flavor: "清流浅滩成群跃动，银鳞映着樱花影子。" },
+  { id: "ayu",         name: "四万十香鱼",   emoji: "🐟", loc: "shimanto", rarity: "N",   prefBait: "worm",   wMin: 0.08, wMax: 0.38, base: 14,  flavor: "自带清甜西瓜香气，被誉为日本清流女王。" },
+  { id: "puffer",      name: "虎河豚",       emoji: "🐡", loc: "shimanto", rarity: "R",   prefBait: "shrimp", wMin: 0.4,  wMax: 2.4,  base: 42,  flavor: "一离开水面就把肚皮鼓成圆球，气势十足。" },
+  { id: "koi",         name: "昭和三色锦鲤", emoji: "🎏", loc: "shimanto", rarity: "SR",  prefBait: "worm",   wMin: 1.2,  wMax: 6.8,  base: 115, flavor: "红白黑三色晕染如水墨名画，带来整日好运。" },
+  { id: "giant",       name: "日本大山椒鱼", emoji: "🦎", loc: "shimanto", rarity: "SR",  prefBait: "meat",   wMin: 3.0,  wMax: 18.0, base: 135, flavor: "潜居冰凉溪谷石缝的远古两栖活化石。" },
+  { id: "sakura_king", name: "幻之樱鳟王",   emoji: "👑", loc: "shimanto", rarity: "SSR", prefBait: "lure",   boss: true, wMin: 4.5,  wMax: 12.5, base: 460, flavor: "【悬赏红鱼】身披绯红婚姻斑纹的清流帝王，唯有路亚远投方能引其咬钩！" },
+
+  // ---- 2. 东南亚·湄公大河 (mekong) ----
+  { id: "shrimp",      name: "湄公罗氏巨虾", emoji: "🦐", loc: "mekong",   rarity: "N",   prefBait: "worm",   wMin: 0.08, wMax: 0.65, base: 15,  flavor: "湛蓝修长的巨螯大虾，炭烤香气扑鼻。" },
+  { id: "yellow",      name: "暹罗胡子鲶",   emoji: "🐠", loc: "mekong",   rarity: "N",   prefBait: "worm",   wMin: 0.3,  wMax: 1.9,  base: 18,  flavor: "暮色一下水便四处觅食的热带急先锋。" },
+  { id: "redtail",     name: "红尾皇冠鲶",   emoji: "🐟", loc: "mekong",   rarity: "R",   prefBait: "meat",   wMin: 2.5,  wMax: 18.0, base: 58,  flavor: "墨黑宽背配烈焰红尾，一口吞饵毫不犹豫。" },
+  { id: "arowana",     name: "亚洲过背金龙", emoji: "🐉", loc: "mekong",   rarity: "SR",  prefBait: "shrimp", wMin: 1.8,  wMax: 8.5,  base: 165, flavor: "金鳞满背宛若真龙巡游，收藏家梦寐以求的祥瑞。" },
+  { id: "huchen",      name: "澜沧巨哲罗",   emoji: "🐋", loc: "mekong",   rarity: "SR",  prefBait: "lure",   wMin: 6.0,  wMax: 38.0, base: 175, flavor: "激流深潭中的凶猛猎手，咬钩瞬间水花炸裂。" },
+  { id: "mekong_cat",  name: "湄公河巨鲶",   emoji: "👑", loc: "mekong",   rarity: "SSR", prefBait: "shrimp", boss: true, wMin: 45.0, wMax: 290.0, base: 560, flavor: "【悬赏红鱼】重达数百斤的东南亚河底巨兽，偏爱深水区的鲜活磷虾！" },
+
+  // ---- 3. 南美·亚马逊秘境 (amazon) ----
+  { id: "angelfish",   name: "大神仙鱼",     emoji: "🐠", loc: "amazon",   rarity: "N",   prefBait: "worm",   wMin: 0.06, wMax: 0.42, base: 20,  flavor: "高耸如帆的银黑条纹鱼鳍，在沉木间优雅穿梭。" },
+  { id: "piranha",     name: "红肚食人鱼",   emoji: "🦷", loc: "amazon",   rarity: "R",   prefBait: "meat",   wMin: 0.3,  wMax: 2.4,  base: 68,  flavor: "猩红腹部与钢锯利齿，闻到鲜肉味便疯狂扑咬！" },
+  { id: "eleceel",     name: "亚马逊电鳗",   emoji: "⚡", loc: "amazon",   rarity: "R",   prefBait: "meat",   wMin: 2.0,  wMax: 16.5, base: 76,  flavor: "能瞬间释放六百伏高压电流，提竿时手心发麻！" },
+  { id: "softshell",   name: "亚马逊枯叶龟", emoji: "🐢", loc: "amazon",   rarity: "SR",  prefBait: "meat",   wMin: 3.0,  wMax: 14.0, base: 185, flavor: "伪装成一片水底枯叶静候猎物的奇特古龟。" },
+  { id: "gar",         name: "巨型鳄雀鳝",   emoji: "🐊", loc: "amazon",   rarity: "SR",  prefBait: "frog",   wMin: 8.0,  wMax: 48.0, base: 205, flavor: "满嘴尖牙配硬鳞铠甲，活脱脱一条水中短吻鳄。" },
+  { id: "dorado",      name: "黄金河虎",     emoji: "✨", loc: "amazon",   rarity: "SR",  prefBait: "frog",   wMin: 4.0,  wMax: 24.0, base: 230, flavor: "通体灿若纯金，咬中雷蛙拟饵后会连续跃出水面洗鳃！" },
+  { id: "pirarucu",    name: "巨骨舌鱼·海象", emoji: "👑", loc: "amazon",  rarity: "SSR", prefBait: "frog",   boss: true, wMin: 42.0, wMax: 220.0, base: 680, flavor: "【悬赏红鱼】尾镶赤红重甲的世界最大淡水鱼！雷蛙远投深水方能一决高下。" },
+
+  // ---- 4. 欧洲·尼斯湖古堡 (lochness) ----
+  { id: "trout",       name: "苏格兰高地鳟", emoji: "🐟", loc: "lochness", rarity: "N",   prefBait: "worm",   wMin: 0.4,  wMax: 2.8,  base: 24,  flavor: "冰川融水孕育的冷水鳟鱼，体侧跃动绯色霞光。" },
+  { id: "perch",       name: "欧洲赤鳍河鲈", emoji: "🐠", loc: "lochness", rarity: "N",   prefBait: "worm",   wMin: 0.3,  wMax: 2.2,  base: 26,  flavor: "橄榄虎斑配鲜橙腹鳍，古堡石岸边的常客。" },
+  { id: "pike",        name: "高地巨型狗鱼", emoji: "🦈", loc: "lochness", rarity: "R",   prefBait: "frog",   wMin: 2.5,  wMax: 16.5, base: 88,  flavor: "潜伏在冷雾芦苇丛里的伏击大师，咬钩凶狠如闪电。" },
+  { id: "princess_trout", name: "皇冠公主鳟", emoji: "👸", loc: "lochness", rarity: "SR", prefBait: "lure",   wMin: 1.5,  wMax: 5.5,  base: 260, flavor: "头顶纯金迷你皇冠的传奇彩蛋名鱼，据说曾是古堡公主的爱宠！" },
+  { id: "sturgeon",    name: "百年欧洲鳇",   emoji: "🐋", loc: "lochness", rarity: "SR",  prefBait: "shrimp", wMin: 25.0, wMax: 185.0, base: 250, flavor: "身披五列骨质棱甲的远古巨鲟，常被游客误认作湖怪。" },
+  { id: "dinofish",    name: "尼斯湖怪鱼",   emoji: "👑", loc: "lochness", rarity: "SSR", prefBait: "meat",   boss: true, wMin: 60.0, wMax: 350.0, base: 820, flavor: "【悬赏红鱼】迷雾古堡深渊苏醒的太古鳍龙怪鱼！最爱深水区的特制鲜肉块！" },
+
+  // ---- 5. 北美·夏威夷碧海 (hawaii) ----
+  { id: "sardine",     name: "太平洋沙丁鱼", emoji: "🐟", loc: "hawaii",   rarity: "N",   prefBait: "worm",   wMin: 0.08, wMax: 0.35, base: 28,  flavor: "成千上万聚成银色风暴，吸引外海巨物前来围猎。" },
+  { id: "parrotfish",  name: "七彩鹦嘴鱼",   emoji: "🦜", loc: "hawaii",   rarity: "N",   prefBait: "shrimp", wMin: 0.5,  wMax: 3.4,  base: 32,  flavor: "身披孔雀绿与珊瑚粉霞衣，珊瑚礁里最绚丽的画家。" },
+  { id: "mahimahi",    name: "鬼头刀鲯鳅",   emoji: "🐬", loc: "hawaii",   rarity: "R",   prefBait: "lure",   wMin: 3.0,  wMax: 22.0, base: 105, flavor: "翠绿鎏金的流线闪电，夏威夷海钓客的最爱。" },
+  { id: "barracuda",   name: "太平洋大梭鱼", emoji: "🗡️", loc: "hawaii",   rarity: "R",   prefBait: "lure",   wMin: 4.0,  wMax: 28.0, base: 112, flavor: "银白鱼雷般的凶猛海狼，冲刺时速堪比快艇。" },
+  { id: "tuna",        name: "黄鳍金枪鱼",   emoji: "🐟", loc: "hawaii",   rarity: "SR",  prefBait: "lure",   wMin: 12.0, wMax: 88.0, base: 285, flavor: "永不停歇的远洋发动机，中鱼瞬间线杯狂飙冒烟！" },
+  { id: "seaturtle",   name: "夏威夷绿海龟", emoji: "🐢", loc: "hawaii",   rarity: "SR",  prefBait: "shrimp", wMin: 15.0, wMax: 90.0, base: 150, special: "seaturtle", flavor: "夏威夷人尊称为 Honu 的海洋守护神，钓到请温柔放生！" },
+  { id: "marlin",      name: "太平洋蓝枪鱼", emoji: "⚔️", loc: "hawaii",   rarity: "SSR", prefBait: "lure",   wMin: 65.0, wMax: 380.0, base: 860, flavor: "长吻如剑破浪腾空，与它搏斗是每位海钓大师的勋章！" },
+  { id: "greatwhite",  name: "噬人白鲨王",   emoji: "👑", loc: "hawaii",   rarity: "SSR", prefBait: "meat",   boss: true, wMin: 180.0, wMax: 950.0, base: 1050, flavor: "【悬赏红鱼】统御外海断层的顶级大白鲨霸主！特制鲜肉块远投可正面挑战！" },
+
+  // ---- 6. 非洲·开普敦深洋 (capetown) ----
+  { id: "horsemack",   name: "好望角竹荚鱼", emoji: "🐟", loc: "capetown", rarity: "N",   prefBait: "shrimp", wMin: 0.2,  wMax: 1.2,  base: 34,  flavor: "寒暖洋流交汇处的肥美银鱼，刺少肉甜。" },
+  { id: "squid",       name: "开普敦长枪乌贼", emoji: "🦑", loc: "capetown", rarity: "R", prefBait: "shrimp", wMin: 0.5,  wMax: 3.6,  base: 118, flavor: "夜航灯下成群浮起，出水时还会喷射墨汁抗议。" },
+  { id: "sawshark",    name: "印度洋锯齿鲨", emoji: "🪚", loc: "capetown", rarity: "R",   prefBait: "shrimp", wMin: 4.0,  wMax: 18.5, base: 135, flavor: "吻部延伸出锋利双排骨锯的奇特深海鲨。" },
+  { id: "gt",          name: "浪人鲹 GT",    emoji: "💥", loc: "capetown", rarity: "SR",  prefBait: "lure",   wMin: 10.0, wMax: 65.0, base: 320, flavor: "暴力美学的代名词，第一波冲刺足以拉弯重型船竿！" },
+  { id: "mola",        name: "远洋翻车鱼",   emoji: "🐋", loc: "capetown", rarity: "SR",  prefBait: "shrimp", wMin: 80.0, wMax: 520.0, base: 340, flavor: "慢悠悠漂在海面晒太阳的温柔巨无霸。" },
+  { id: "kraken",      name: "好望角大王乌贼", emoji: "🐙", loc: "capetown", rarity: "SSR", prefBait: "shrimp", wMin: 35.0, wMax: 185.0, base: 920, flavor: "从千米海沟浮上的深渊巨妖，吸盘比碗口还大！" },
+  { id: "megamouth",   name: "深海巨口鲨",   emoji: "🦈", loc: "capetown", rarity: "SSR", prefBait: "shrimp", wMin: 150.0, wMax: 680.0, base: 980, flavor: "全世界目击不足百次的幻之深海滤食巨鲨，追随磷虾群而来！" },
+  { id: "coelacanth",  name: "活化石腔棘鱼", emoji: "👑", loc: "capetown", rarity: "SSR", prefBait: "shrimp", boss: true, wMin: 25.0, wMax: 98.0, base: 1350, flavor: "【悬赏红鱼】《挑战世界篇》头号传奇！跨越三亿六千万年的远古肉鳍活化石！" },
+
+  // ---- 7. 幻境·海底龙宫 (ryugu) ----
+  { id: "jellyfish",   name: "龙宫琉璃水母", emoji: "🪼", loc: "ryugu",    rarity: "N",   prefBait: "shrimp", wMin: 0.2,  wMax: 2.5,  base: 45,  flavor: "伞盖流淌着星辰般的紫蓝荧光，仿佛龙宫飘出的宫灯。" },
+  { id: "hairtail",    name: "银龙太刀鱼",   emoji: "🗡️", loc: "ryugu",    rarity: "R",   prefBait: "lure",   wMin: 0.8,  wMax: 4.8,  base: 155, flavor: "浑身如镜面冷银锻造，在幽海中竖立游弋如宝刀出鞘。" },
+  { id: "lobster",     name: "龙宫锦绣龙虾", emoji: "🦞", loc: "ryugu",    rarity: "SR",  prefBait: "shrimp", wMin: 1.2,  wMax: 6.8,  base: 380, flavor: "披挂翡翠与流金甲胄的虾中贵族，龙王宴席上的珍馐。" },
+  { id: "oarfish",     name: "龙宫使者皇带鱼", emoji: "🎗️", loc: "ryugu",  rarity: "SR",  prefBait: "shrimp", wMin: 18.0, wMax: 140.0, base: 440, flavor: "银白长躯配赤红冠羽，古人相传它是来自海底龙宫的信使！" },
+  { id: "turtleking",  name: "万年玄武灵龟", emoji: "🐢", loc: "ryugu",    rarity: "SSR", prefBait: "meat",   wMin: 30.0, wMax: 160.0, base: 1180, flavor: "背负珊瑚玉树的老寿星，见证过沧海桑田的流转。" },
+  { id: "goldfish_boss", name: "龙宫黄金神鲷", emoji: "🌟", loc: "ryugu",  rarity: "SSR", prefBait: "lure",   wMin: 12.0, wMax: 58.0, base: 1450, flavor: "通体如二十四K纯金铸就的梦幻神鲷，照亮整片深海！" },
+  { id: "fiendfish",   name: "深渊魔神鱼",   emoji: "👑", loc: "ryugu",    rarity: "SSR", prefBait: "lure",   boss: true, wMin: 120.0, wMax: 666.0, base: 1880, flavor: "【终极红鱼 BOSS】盘踞海底龙宫最深处的角甲魔神鱼！唯有真·世界钓鱼大师能将其制服！" },
+];
+
+/* 远洋与水底遗物收藏(8 种) -> 合计 48 + 8 = 56 项全图鉴 */
+const JUNKS = [
+  { id: "strawshoe", name: "漂流竹编草鞋",   emoji: "🥾", loc: "shimanto", rarity: "T", recycle: 4,    w: 28, flavor: "顺着四万十川漂下来的老草鞋，还带着山草味。" },
+  { id: "can",       name: "探险队旧铁罐",   emoji: "🥫", loc: "mekong",   rarity: "T", recycle: 6,    w: 28, flavor: "印着外文老商标的马口铁罐，顺手带走护河清洁。" },
+  { id: "tire",      name: "雨林越野旧胎",   emoji: "🛞", loc: "amazon",   rarity: "T", recycle: 8,    w: 28, flavor: "不知哪支雨林考察车队遗落的沉重轮胎。" },
+  { id: "oldrod",    name: "折断的名匠钓竿", emoji: "🎣", loc: "lochness", rarity: "T", recycle: 12,   w: 28, flavor: "被尼斯湖某种巨物生生拉断的古典木柄鱼竿！" },
+  { id: "goggles",   name: "珊瑚礁深潜镜",   emoji: "🥽", loc: "hawaii",   rarity: "T", recycle: 15,   w: 28, flavor: "镜片里还倒映着夏威夷五彩斑斓的珊瑚礁。" },
+  { id: "boot",      name: "老船长防水靴",   emoji: "👢", loc: "capetown", rarity: "T", recycle: 18,   w: 28, flavor: "走遍七大洋的老水手长靴，钓鱼界永恒的经典。" },
+  { id: "chest",     name: "大航海黄金宝箱", emoji: "🧰", loc: "all",      rarity: "T", recycle: 25,   w: 12, special: "chest", flavor: "沉睡海底百年的橡木镶金宝箱，打开有惊喜金币！" },
+  { id: "axe",       name: "海神黄金三叉斧", emoji: "🪓", loc: "all",      rarity: "T", recycle: 5000, w: 1,  special: "axe",   flavor: "海神微笑着浮出水面：「这把纯金战斧，是勇敢钓师的奖赏！」" },
+];
+
+/* 爷爷的挑战信件 (致敬《挑战世界篇》邮件/短信稀有鱼线索与巡回悬赏任务!) */
+const GRANDPA_LETTERS = [
+  {
+    id: "letter_shimanto", loc: "shimanto", targetId: "sakura_king", reward: 500, title: "清流名手",
+    subject: "来自爷爷的第一封信：清流的绯红帝王",
+    clue: "想走出日本挑战世界，先拿下【四万十川】的幻之红鱼！换上闪亮的【大师幻彩路亚】（或趁阵雨天），蓄力 ≥72% 远投深水区，就能引出【幻之樱鳟王】！",
+  },
+  {
+    id: "letter_mekong", loc: "mekong", targetId: "mekong_cat", reward: 1200, title: "大河征服者",
+    subject: "东南亚急电：湄公河底的巨影",
+    clue: "当地渔夫在【湄公大河】目击了重达数百斤的【湄公河巨鲶】！它对鲜甜的【活南极磷虾】毫无抵抗力，记得抛进金色深水区！",
+  },
+  {
+    id: "letter_amazon", loc: "amazon", targetId: "pirarucu", reward: 3000, title: "雨林猎手",
+    subject: "雨林手札：身披红甲的淡水霸王",
+    clue: "【亚马逊秘境】的【巨骨舌鱼·海象】喜欢捕食水面的蛙类！挂上【雷蛙拟饵】远投深水区，小心它周期性的狂暴猛拽！",
+  },
+  {
+    id: "letter_lochness", loc: "lochness", targetId: "dinofish", reward: 6500, title: "幻兽探秘家",
+    subject: "古堡密信：迷雾中的太古鳍龙",
+    clue: "苏格兰【尼斯湖古堡】雾气最浓的时候，水下总有巨影游过……带上【特制鲜肉块】抛向深水区，把传说中的【尼斯湖怪鱼】钓上来轰动世界吧！",
+  },
+  {
+    id: "letter_hawaii", loc: "hawaii", targetId: "greatwhite", reward: 12000, title: "怒海狂人",
+    subject: "太平洋警报：外礁白死神出没",
+    clue: "【夏威夷碧海】外礁断层出现了体型惊人的【噬人白鲨王】！挂上【特制鲜肉块】远投深海，备好高级海钓竿与它正面拔河！",
+  },
+  {
+    id: "letter_capetown", loc: "capetown", targetId: "coelacanth", reward: 25000, title: "深渊考古家",
+    subject: "好望角绝密：三亿年前的活化石",
+    clue: "老友在【开普敦深洋】海沟探测到了古代红鱼【活化石腔棘鱼】！它只吃【活南极磷虾】且栖息在最深的海沟（≥72% 远投），快去创造奇迹！",
+  },
+  {
+    id: "letter_ryugu", loc: "ryugu", targetId: "fiendfish", reward: 60000, title: "世界钓鱼大师",
+    subject: "终极挑战状：海底龙宫的魔神试炼",
+    clue: "你已抵达梦幻终章【海底龙宫】！装上【大师幻彩路亚】向深渊发起最后一击，降伏【深渊魔神鱼】，加冕真正的世界钓鱼大师！",
+  },
+];
+
+function locFishAll(locId) { return FISHES.filter((f) => f.loc === locId); }
+function bookCount(s) {
+  return FISHES.filter((f) => (s.fish[f.id] || { n: 0 }).n > 0).length +
+         JUNKS.filter((j) => (s.junk[j.id] || { n: 0 }).n > 0).length;
+}
+function bossCaughtCount(s) {
+  return FISHES.filter((f) => f.boss && (s.fish[f.id] || { n: 0 }).n > 0).length;
+}
+
+/* 成就(12 枚世界挑战纹章) */
+const ACHIEVEMENTS = [
+  { id: "first",     name: "世界第一步",   desc: "钓起世界巡回的第一条渔获",          check: (s) => s.totals.catches >= 1 },
+  { id: "hundred",   name: "百鱼斩名手",   desc: "累计钓起 100 条渔获",               check: (s) => s.totals.catches >= 100, prog: (s) => [Math.min(s.totals.catches, 100), 100] },
+  { id: "cast300",   name: "千竿巡游者",   desc: "累计在世界各地抛竿 300 次",          check: (s) => s.totals.casts >= 300, prog: (s) => [Math.min(s.totals.casts, 300), 300] },
+  { id: "legend",    name: "红鱼挑战者",   desc: "首次钓起传说(SSR)或悬赏红鱼",        check: (s) => s.totals.ssr >= 1 },
+  { id: "hot",       name: "连竿狂热",     desc: "连续钓起 10 条不跑鱼",               check: (s) => s.totals.maxCombo >= 10, prog: (s) => [Math.min(s.totals.maxCombo, 10), 10] },
+  { id: "sniper",    name: "深海远投王",   desc: "深水区(≥72%力度)累计捕获 30 次",    check: (s) => s.totals.deepCatches >= 30, prog: (s) => [Math.min(s.totals.deepCatches, 30), 30] },
+  { id: "locmaster", name: "赛区制霸",     desc: "100% 集齐任意一处世界钓场的鱼类图鉴",
+    check: (s) => LOCATIONS.some((l) => locFishAll(l.id).every((f) => (s.fish[f.id] || { n: 0 }).n > 0)) },
+  { id: "boss3",     name: "世界红鱼猎人", desc: "击败全部 7 大赛区的悬赏红鱼 BOSS",
+    check: (s) => bossCaughtCount(s) >= 7, prog: (s) => [bossCaughtCount(s), 7] },
+  { id: "scavenger", name: "七海寻宝王",   desc: "集齐全部 8 件世界水域遗物与秘宝",    check: (s) => JUNKS.every((j) => (s.junk[j.id] || { n: 0 }).n > 0),
+    prog: (s) => [JUNKS.filter((j) => (s.junk[j.id] || { n: 0 }).n > 0).length, JUNKS.length] },
+  { id: "rich",      name: "黄金巡回赛主", desc: "同时持有 20000 金币",                check: (s) => s.coins >= 20000, prog: (s) => [Math.min(s.coins, 20000), 20000] },
+  { id: "turtle",    name: "Honu 守护者",  desc: "温柔放生一只夏威夷绿海龟",           check: (s) => s.totals.turtleFreed >= 1 },
+  { id: "axe",       name: "海神的眷顾",   desc: "钓起传说中的海神黄金三叉斧",         check: (s) => s.totals.axes >= 1 },
+  { id: "soul",      name: "真·世界钓鱼大师", desc: "集齐全部 56 项世界名鱼与秘宝图鉴", check: (s) => bookCount(s) >= FISHES.length + JUNKS.length,
+    prog: (s) => [bookCount(s), FISHES.length + JUNKS.length] },
+];

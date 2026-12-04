@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { createHash } = require("node:crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve(__dirname, "..");
 const saveKey = "fishing-laole-save-v1";
@@ -64,15 +65,34 @@ function installHost() {
 
 (async () => {
   const { buildMapp, sdkPack } = await import(pathToFileURL(path.join(root, "tools/build-mapp.mjs")));
-  const build = await buildMapp();
-  check(build.manifest.id === "", "release build never invents an application ID");
+  const releaseMode = process.argv.includes("--release");
+  let build, release;
+  if (releaseMode) {
+    release = JSON.parse(await fs.readFile(path.join(root, "mapp/release.json"), "utf8"));
+    const directory = path.join(root, "dist/mapp-release");
+    const manifest = JSON.parse(await fs.readFile(path.join(directory, "manifest.json"), "utf8"));
+    const report = JSON.parse(await fs.readFile(path.join(directory, "build-report.json"), "utf8"));
+    const names = ["index.html", "app.js", "app.css", "strings.json", ...manifest.assets];
+    const files = Object.fromEntries(await Promise.all(names.map(async name => [name, await fs.readFile(path.join(directory, "web", name))])));
+    build = { manifest, report, files };
+    check(manifest.id === release.appId && manifest.version === release.version, "upload package uses the assigned application ID and configured version");
+    check(report.profile === "compact" && report.optimization.collectibles === 358, "compact package retains all 350 fish and eight relics");
+  } else {
+    build = await buildMapp({ appId: "" });
+    check(build.manifest.id === "", "release build never invents an application ID");
+  }
   check(build.report.images >= 367 && build.report.uncompressedBytes < 20 * 1024 ** 2, "expanded runtime art is extracted within the 20 MiB project budget");
   check(!/data:image\//.test(build.files["app.js"]), "runtime entry has no embedded image data");
   const pack = await sdkPack();
-  const output = path.join(root, ".test-artifacts/mapp");
+  const output = path.join(root, releaseMode ? ".test-artifacts/mapp-release" : ".test-artifacts/mapp");
   // Test-only UUIDv7, never written into a release manifest or offered for upload.
-  const packed = await pack({ manifest: { ...build.manifest, id: "00000000-0000-7000-8000-000000000001" }, files: build.files, outputDirectory: path.join(output, "test-only-package") });
-  check(packed.size < 32 * 1024 ** 2, "official SDK validates and packages the test fixture");
+  const packed = await pack({ manifest: releaseMode ? build.manifest : { ...build.manifest, id: "00000000-0000-7000-8000-000000000001" }, files: build.files, outputDirectory: path.join(output, "test-only-package") });
+  check(packed.size < (releaseMode ? release.maxZipKiB * 1024 : 32 * 1024 ** 2), "official SDK validates package within the upload budget");
+  if (releaseMode) {
+    const uploaded = await fs.readFile(path.join(root, "dist/mapp-release/package/app.zip"));
+    check(uploaded.equals(await fs.readFile(packed.file)) && createHash("sha256").update(uploaded).digest("hex") === build.report.package.zipSha256,
+      "tested assets reproduce the exact upload ZIP and SHA-256");
+  }
   const index = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body>${build.files["index.html"]}<script src="/host-fixture.js"></script><script src="/app.js"></script></body></html>`;
   const server = http.createServer((request, response) => {
     const file = request.url.slice(1);
@@ -121,6 +141,21 @@ function installHost() {
     await enter(page);
     await page.waitForFunction(() => __host.textureUploads > 4);
     check(await page.evaluate(() => [...document.images].every(image => image.complete && image.naturalWidth > 0)), "scene and interface images load from Blob URLs");
+    if (releaseMode) {
+      const specimenPaths = Object.values(JSON.parse(build.files["data/art.json"]).specimens);
+      const decoded = await page.evaluate(async paths => {
+        const failed = [];
+        for (const file of paths) {
+          const bytes = await miniApp.assets.readBytes(file);
+          const uri = URL.createObjectURL(new Blob([bytes], { type: "image/webp" }));
+          try { const im = new Image(); im.src = uri; await im.decode(); if (im.naturalWidth < 100 || im.naturalHeight < 25) failed.push(file); }
+          catch { failed.push(file); }
+          finally { URL.revokeObjectURL(uri); }
+        }
+        return failed;
+      }, specimenPaths);
+      check(specimenPaths.length === 358 && decoded.length === 0, "all compressed fish and relic images decode at usable dimensions: " + decoded.join(","));
+    }
     await page.screenshot({ path: path.join(output, "desktop.png") });
     await page.locator('[data-tab="shop"]').click();
     await page.locator('[data-type="rod"][data-idx="2"]').click();

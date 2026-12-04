@@ -6,6 +6,25 @@
 
 ## 构建与打包
 
+正式发布配置保存在 `mapp/release.json`，应用 ID 为 `01a2402a-75f4-7c8a-951e-ed26018fc051`，初始版本 `1.0.0`，上传 ZIP 必须严格小于 4096 KiB。
+
+```powershell
+node tools/build-mapp.mjs --release
+node test/mapp-browser.cjs --release
+```
+
+发布构建需要 Sharp（与 Logo 导出工具相同）；可安装 `sharp`，或用 `SHARP_MODULE` 指向已有的模块目录。首次构建会逐张编码图片，后续复用 `.test-artifacts/mapp-image-cache/` 中按源文件和编码参数校验的缓存。Sharp 只用于构建，不进入运行包。
+
+**上传文件：`dist/mapp-release/package/app.zip`。** 该包由官方 SDK 打包；超出配置的大小预算会使构建失败并移除超限 ZIP。`dist/mapp-release/build-report.json` 记录精确字节数、KiB、SHA-256 和压缩参数。`package.json` 是构建元数据，不上传。
+
+已验证的 `1.0.0` 发布包同时保存在 [`releases/1.0.0/app.zip`](../releases/1.0.0/app.zip)，随源码提交，可直接用于上传。大小为 4,049,391 字节（3954.48 KiB），SHA-256 为 `f46aec532ba68ac6d7b448207062c821bf677ae779353e15041dfcf29a6582cc`；本地发布版浏览器检查 43 项通过。
+
+精简发布保留 7 张地图、350 种水域收藏、8 项遗物、完整手部网格、全部玩法和署名文件。仅在构建输出中，将标本图优化为最长边 300px 的透明 WebP、场景宽度不超过 1280px、手臂贴图 1024px WebP；13 张只在素材制作时使用的基础图版不进入发布包，它们的嘴部/尾部定位元数据仍保留。原始素材及直接打开的 `index.html` 不受发布压缩影响。
+
+`--release` 浏览器测试读取发布目录，使用官方 SDK 重新打包并逐字节比对上传 ZIP，验证所有标本解码、严格 CSP、WebGL、存档和手机横屏。平台沙箱仍需在上传后验证。
+
+下面的普通构建保留原始图片质量，用于开发验证。
+
 使用 Node.js 22+，无需安装新的运行依赖。此构建仅使用 SDK 的 `pack`，没有模块分包构建，因此不需要 Bun。已在 Node.js 24.22.3 和本地 SDK 0.4.0 上验证。
 
 ```powershell
@@ -33,7 +52,7 @@ node tools/build-mapp.mjs --pack
 
 只上传 `dist/mapp/package/app.zip`。旁边的 `package.json` 是 SDK 构建元数据，不上传。没有应用 ID 时，`--pack` 会失败，避免生成身份错误的发布包。
 
-扩充 350 项水域收藏后，运行文件共 392 个，含 380 张图片（包括复用的基础图版），解压后约 11.8 MiB；官方打包器生成的测试 ZIP 约 10.6 MiB。发布包的准确大小由构建报告给出。原始 glTF、历史图版原图、预览图片和测试材料均未进入运行包，第三方署名、鱼类素材来源记录、CC BY 4.0 与 Three.js MIT 文本已保留。
+原画质普通构建有 392 个运行文件、380 张图片（包括基础图版），解压后约 11.8 MiB，测试 ZIP 约 10.6 MiB；这个版本不满足当前上传限制。发布请使用上方 `--release` 命令。原始 glTF、历史图版原图、预览图片和测试材料均未进入运行包，第三方署名、鱼类素材来源记录、CC BY 4.0 与 Three.js MIT 文本已保留。
 
 ## 已完成的适配
 
@@ -71,6 +90,6 @@ node test/smoke.js
 
 本次原版回归另运行 `test/browser.cjs`（46 项）、`test/scene-ui-browser.cjs`（68 项）与 `test/tackle-rig-browser.cjs`（73 项），均通过；`test/smoke.js` 的完整玩法与存档检查通过。适配层 14 项测试及微应用浏览器测试覆盖上表所述接入路径。
 
-下一步是取得真实应用 ID，用上面的命令生成 ZIP，再上传平台沙箱检查真实 SDK、平台声音开关、全屏确认、访客权限、刷新存档和手机嵌入页。当前没有平台地址或应用 ID，因此尚未上传、提审或确认真实平台运行通过。
+应用 ID 已配置。生成精简发布 ZIP 后，在应用管理页上传到沙箱，检查真实 SDK、平台声音开关、全屏确认、访客权限、刷新存档和手机嵌入页，再选择该构建提审。当前尚未上传、提审或确认真实平台运行通过。
 
 接入依据为本地指南的 `docs/developer-guide.md`、`docs/execution.md`、`docs/browser-capabilities.md`、`docs/submission-review.md`，以及 `sdk/index.d.ts`、`sdk/pack.mjs` 和 `demos/brick-breaker`。

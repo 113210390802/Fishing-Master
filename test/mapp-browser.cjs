@@ -98,7 +98,7 @@ function installHost() {
     const file = request.url.slice(1);
     const data = file === "" ? index : file === "host-fixture.js" ? `(${installHost})();` : ["app.js", "app.css"].includes(file) ? build.files[file] : null;
     if (!data) { response.writeHead(404); response.end(); return; }
-    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'");
     response.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html; charset=utf-8");
     response.end(data);
   });
@@ -121,7 +121,10 @@ function installHost() {
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto(url);
-    if (!options.failAssets) await page.waitForFunction(() => !document.getElementById("mappLoading"));
+    if (!options.failAssets) {
+      await page.waitForFunction(() => !document.getElementById("mappLoading") || document.getElementById("mappLoading").getAttribute("role") === "alert");
+      assert(await page.locator("#mappLoading").count() === 0, name + " startup failed: " + errors.join("\n"));
+    }
     return { name, context, page, errors, saved };
   }
   async function enter(page) { await page.locator("#titleStart").click(); await page.locator("#titleOverlay").waitFor({ state: "hidden" }); }
@@ -230,7 +233,10 @@ function installHost() {
     }
     const failure = await openCase("asset failure", { failAssets: true });
     await failure.page.waitForFunction(() => document.getElementById("mappLoading").getAttribute("role") === "alert");
-    check(await failure.page.locator("#mappLoading").textContent() === "游戏加载失败，请重新打开。", "asset failure replaces loading with a readable error");
+    check(await failure.page.locator("#mappLoading > p").textContent() === "游戏加载失败，请重新打开。", "asset failure replaces loading with a readable error");
+    await failure.page.locator("#mappLoading summary").click();
+    check(await failure.page.locator("#mappLoading pre").isVisible() && (await failure.page.locator("#mappLoading pre").textContent()).includes("ASSET_NOT_FOUND: asset unavailable"), "startup failure exposes the actual diagnostic without HTML parsing");
+    check(await failure.page.evaluate(() => __host.violations.length === 0), "failure screen also works under Trusted Types enforcement");
     check(await failure.page.evaluate(() => __host.ready === 1), "asset failure still releases the platform loading state");
     await failure.context.close();
     await fs.writeFile(path.join(output, "verification.json"), JSON.stringify({ checks, testZipBytes: packed.size, actualPlatformSandbox: false, results }, null, 2));

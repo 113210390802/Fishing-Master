@@ -6,7 +6,7 @@
 
 ## 构建与打包
 
-正式发布配置保存在 `mapp/release.json`，应用 ID 为 `01a2402a-75f4-7c8a-951e-ed26018fc051`，初始版本 `1.0.0`，上传 ZIP 必须严格小于 4096 KiB。
+正式发布配置保存在 `mapp/release.json`，应用 ID 为 `01a2402a-75f4-7c8a-951e-ed26018fc051`，当前版本 `1.0.1`，上传 ZIP 必须严格小于 4096 KiB。
 
 ```powershell
 node tools/build-mapp.mjs --release
@@ -17,11 +17,13 @@ node test/mapp-browser.cjs --release
 
 **上传文件：`dist/mapp-release/package/app.zip`。** 该包由官方 SDK 打包；超出配置的大小预算会使构建失败并移除超限 ZIP。`dist/mapp-release/build-report.json` 记录精确字节数、KiB、SHA-256 和压缩参数。`package.json` 是构建元数据，不上传。
 
-已验证的 `1.0.0` 发布包同时保存在 [`releases/1.0.0/app.zip`](../releases/1.0.0/app.zip)，随源码提交，可直接用于上传。大小为 4,049,391 字节（3954.48 KiB），SHA-256 为 `f46aec532ba68ac6d7b448207062c821bf677ae779353e15041dfcf29a6582cc`；本地发布版浏览器检查 43 项通过。
+当前发布包保存在 [`releases/1.0.1/app.zip`](../releases/1.0.1/app.zip)，随源码提交，可直接用于上传。大小为 4,049,590 字节（3954.68 KiB），SHA-256 为 `7588daa91fcc616cfc294fbcc114a06fc7ca768eea392f2e4eca7d487c8fc222`。本地发布版浏览器检查 45 项、启用 Trusted Types 的完整游玩检查 50 项通过；新版仍需上传平台沙箱验证。
+
+`1.0.0` 在真实平台因 `innerHTML` 字符串赋值触发 Trusted Types 而启动失败，保留其 ZIP 仅供历史追溯，上传时请选 `1.0.1`。新版统一使用 DOM 节点创建和文本赋值来渲染标题、地图、鱼饵、图鉴、商店、成就及结算弹窗；不创建放行策略或改动平台安全设置。启动失败时可展开“查看错误详情”，复制版本号和具体异常。
 
 精简发布保留 7 张地图、350 种水域收藏、8 项遗物、完整手部网格、全部玩法和署名文件。仅在构建输出中，将标本图优化为最长边 300px 的透明 WebP、场景宽度不超过 1280px、手臂贴图 1024px WebP；13 张只在素材制作时使用的基础图版不进入发布包，它们的嘴部/尾部定位元数据仍保留。原始素材及直接打开的 `index.html` 不受发布压缩影响。
 
-`--release` 浏览器测试读取发布目录，使用官方 SDK 重新打包并逐字节比对上传 ZIP，验证所有标本解码、严格 CSP、WebGL、存档和手机横屏。平台沙箱仍需在上传后验证。
+`--release` 浏览器测试读取发布目录，使用官方 SDK 重新打包并逐字节比对上传 ZIP，验证所有标本解码、严格 CSP、Trusted Types、WebGL、存档和手机横屏。测试通过响应头启用 `require-trusted-types-for 'script'; trusted-types 'none'`；旧 `1.0.0` 包在此环境可复现与平台相同的 `renderLocbar` 启动报错。
 
 下面的普通构建保留原始图片质量，用于开发验证。
 
@@ -59,8 +61,8 @@ node tools/build-mapp.mjs --pack
 | 部分 | 微应用实现 |
 | --- | --- |
 | 图片和模型 | 构建时拆出内嵌图片；图片和模型数据列入 `manifest.assets`，通过 `sdk.assets` 读取，图片转 Blob URL；生成的装备、徽章等图片也使用 Blob URL。无需联网权限。 |
-| 页面与样式 | 从原 HTML 抽取正文片段，合并 CSS 与 JS；动态地图位置、图鉴进度和标尺使用 CSSOM 设置。 |
-| 启动 | 先显示加载界面并调用 `lifecycle.ready()`，再等待存档与资源；启动失败显示错误。音频恢复不会阻塞首屏。 |
+| 页面与样式 | 从原 HTML 抽取正文片段，合并 CSS 与 JS；动态界面通过 `createElement` / `createElementNS`、`append` / `replaceChildren` 和文本节点构建，兼容 Trusted Types；地图位置、图鉴进度和标尺使用 CSSOM 设置。 |
+| 启动 | 先显示加载界面并调用 `lifecycle.ready()`，再等待存档与资源；启动失败显示提示和可展开的错误详情。音频恢复不会阻塞首屏。 |
 | 存档 | SDK 异步读取完成后才初始化游戏；写入排队，避免旧请求覆盖新进度。读取失败、缺少读取权限或存档损坏时保留原存档，本次只在内存游玩。设置菜单显示保存状态。 |
 | 全屏与图鉴导出 | 点击后分别调用 `sdk.fullscreen.request/exit` 和 `sdk.files.save`；取消不显示成功，拒绝权限不阻止垂钓。 |
 | 音频 | 申请 `audio.webAudio`，保留原有合成音效；未获权限时继续无声游玩。 |
@@ -78,18 +80,20 @@ node tools/build-mapp.mjs --pack
 ```powershell
 node test/mapp-host.cjs
 node test/mapp-browser.cjs
+node test/mapp-browser.cjs --release
+node test/browser.cjs --trusted-types
 node test/smoke.js
 ```
 
 浏览器测试需要 Playwright 和 Chrome；可用 `PLAYWRIGHT_MODULE` 指定已有 Playwright 模块目录，无需把依赖复制进游戏。`mapp-browser.cjs` 同样从 `MAPP_GUIDE_DIR` 或相邻目录读取官方打包器。
 
 - 适配层测试覆盖异步旧存档、写入排序、失败重试、权限拒绝、损坏存档保护和首屏就绪。
-- 浏览器测试用单 IIFE、严格 CSP（禁止内联样式、data 图片及直连网络）和本地 SDK 接口模拟，检查实际素材、WebGL、金币升级保存、全屏/导出及取消、地图/标尺布局、收线暂停、手机横屏和初始化失败。
+- 浏览器测试用单 IIFE、严格 CSP（禁止内联样式、data 图片及直连网络）、强制 Trusted Types 和本地 SDK 接口模拟，检查实际素材、WebGL、金币升级保存、全屏/导出及取消、地图/标尺布局、收线暂停、手机横屏和初始化失败。
 - 官方 `pack` 对测试清单和资源集合的校验通过。测试 ZIP 使用明确的测试 ID，只写入 `.test-artifacts/mapp/test-only-package/`，**不能上传**。
-- 截图和结果在 `.test-artifacts/mapp/`。这些测试不等同于真实平台安全运行环境。
+- 普通包截图和结果在 `.test-artifacts/mapp/`，发布包在 `.test-artifacts/mapp-release/`。`test/browser.cjs --trusted-types` 的完整游玩截图和结果在 `.test-artifacts/trusted-ui/`，覆盖桌面/手机上鱼结算、搜索筛选、商店、地图和动态文本字面显示。这些测试不等同于真实平台安全运行环境。
 
-本次原版回归另运行 `test/browser.cjs`（46 项）、`test/scene-ui-browser.cjs`（68 项）与 `test/tackle-rig-browser.cjs`（73 项），均通过；`test/smoke.js` 的完整玩法与存档检查通过。适配层 14 项测试及微应用浏览器测试覆盖上表所述接入路径。
+`1.0.1` 回归通过 `test/browser.cjs --trusted-types`（50 项）、`test/mapp-browser.cjs --release`（45 项）和适配层 `test/mapp-host.cjs`（14 项）。测试中的 Trusted Types 限制由真实 Chrome 执行。
 
-应用 ID 已配置。生成精简发布 ZIP 后，在应用管理页上传到沙箱，检查真实 SDK、平台声音开关、全屏确认、访客权限、刷新存档和手机嵌入页，再选择该构建提审。当前尚未上传、提审或确认真实平台运行通过。
+应用 ID 已配置。将 `1.0.1` ZIP 上传到应用沙箱并打开新构建，检查真实 SDK、平台声音开关、全屏确认、访客权限、刷新存档和手机嵌入页，再选择该构建提审。原 `1.0.0-f46aec53` 链接仍指向旧包，上传新版后应使用新沙箱链接。当前 `1.0.1` 尚未验证真实平台运行通过。
 
 接入依据为本地指南的 `docs/developer-guide.md`、`docs/execution.md`、`docs/browser-capabilities.md`、`docs/submission-review.md`，以及 `sdk/index.d.ts`、`sdk/pack.mjs` 和 `demos/brick-breaker`。

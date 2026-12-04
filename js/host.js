@@ -163,7 +163,14 @@ const GameHost = (() => {
       console.error("Game startup failed:", error);
       let el = document.getElementById("mappLoading");
       if (!el) { el = document.createElement("div"); el.id = "mappLoading"; document.body.appendChild(el); }
-      el.textContent = "游戏加载失败，请重新打开。";
+      const message = document.createElement("p");
+      message.textContent = "游戏加载失败，请重新打开。";
+      const details = document.createElement("details"), summary = document.createElement("summary"), diagnostic = document.createElement("pre");
+      summary.textContent = "查看错误详情";
+      diagnostic.textContent = (el.dataset.version ? "版本：" + el.dataset.version + "\n" : "") +
+        (error?.code ? String(error.code) + ": " : "") + String(error?.message || error || "未知启动错误");
+      details.append(summary, diagnostic);
+      el.replaceChildren(message, details);
       el.setAttribute("role", "alert");
       await rendered();
     },

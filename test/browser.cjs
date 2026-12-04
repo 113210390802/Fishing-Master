@@ -1,13 +1,29 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..');
-const shots = path.join(root, 'previews');
+const trustedTypes = process.argv.includes('--trusted-types');
+const shots = path.join(root, '.test-artifacts', trustedTypes ? 'trusted-ui' : 'browser');
 fs.mkdirSync(shots, { recursive: true });
 
 (async () => {
+  let server, entry = pathToFileURL(path.join(root, 'index.html')).href;
+  if (trustedTypes) {
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const allowed = new Set(['/', '/index.html', ...[...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map(match => '/' + match[1])]);
+    server = http.createServer((request, response) => {
+      const file = new URL(request.url, 'http://localhost').pathname;
+      if (!allowed.has(file)) { response.writeHead(404); response.end(); return; }
+      response.setHeader('Content-Security-Policy', "require-trusted-types-for 'script'; trusted-types 'none'");
+      response.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html; charset=utf-8');
+      response.end(file === '/' ? html : fs.readFileSync(path.join(root, file.slice(1))));
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    entry = `http://127.0.0.1:${server.address().port}/`;
+  }
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   let checks = 0;
@@ -17,7 +33,8 @@ fs.mkdirSync(shots, { recursive: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...options });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(pathToFileURL(path.join(root, 'index.html')).href);
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(entry);
     await page.locator('#titleStart').click();
     await page.locator('#titleOverlay').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => !G.paused);
@@ -146,6 +163,23 @@ fs.mkdirSync(shots, { recursive: true });
     await page.evaluate(() => { Scene.setLoc('ryugu'); Scene.setWeather('sunny'); });
     await page.waitForTimeout(180);
     await page.screenshot({ path: path.join(shots, 'scene-ryugu.png') });
+
+    // Exercise every result badge and keep dynamic text literal under Trusted Types.
+    await page.evaluate(() => {
+      Scene.reducedMotion = true;
+      ui.showResult({ item: FISHES.find(f => f.boss), isNew: true, isHuge: true, w: 123.45, mult: 2,
+        title: '<img data-injected="true"> & 渔获', flavor: '鱼 "<b> & 笔记', gain: 300, btn: '收入鱼护' });
+    });
+    await page.locator('#resultOk').waitFor({ state: 'visible' });
+    check(await page.locator('#resultTitle').textContent() === '<img data-injected="true"> & 渔获' && await page.locator('[data-injected]').count() === 0, 'result text stays literal and never becomes markup');
+    check(await page.locator('#resultCard .badge').count() === 4 && await page.locator('#rWeight').textContent() === '123.45', 'boss, new, huge, rarity and weight render in the result dialog');
+    await page.evaluate(() => {
+      ui.hideResult();
+      S.rankTitle = '<span data-injected="true">钓手 & 王</span>';
+      ui.switchTab('ach');
+    });
+    check(await page.locator('#view-ach h1').textContent() === '当前段位：「<span data-injected="true">钓手 & 王</span>」' && await page.locator('[data-injected]').count() === 0, 'saved rank title is displayed as text in the journal');
+    check(await page.locator('.jr-fish-img').count() === 1, 'journal renders the best catch after fishing');
     await page.context().close();
 
     // Mobile 390x844 Full Touch Compatibility Check (Cast + Touch Canvas Drag Reeling + World Map)
@@ -207,10 +241,11 @@ fs.mkdirSync(shots, { recursive: true });
     }
 
     check(errors.length === 0, 'all tested flows have no JavaScript page errors: ' + errors.join('; '));
-    const result = { checks, errors, screenshots: fs.readdirSync(shots).filter(x => x.endsWith('.png')) };
+    const result = { checks, errors, trustedTypes, screenshots: fs.readdirSync(shots).filter(x => x.endsWith('.png')) };
     fs.writeFileSync(path.join(shots, 'validation.json'), JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result, null, 2));
   } finally {
     await browser.close();
+    if (server) await new Promise(resolve => server.close(resolve));
   }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

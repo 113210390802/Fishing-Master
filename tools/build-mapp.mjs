@@ -25,7 +25,7 @@ export async function buildMapp({ appId = process.env.MINI_APP_ID || "", version
   if (scripts[0] !== "js/host.js" || scripts.at(-1) !== "js/main.js") throw new Error("Unexpected game entry order.");
   let body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1].replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "").trim();
   if (!body || /<(?:script|style|link|iframe|object|embed)\b|\s(?:style|on\w+)\s*=/i.test(body)) throw new Error("Unsupported body markup.");
-  body = '<div id="mappLoading" role="status">正在准备钓场…</div>\n' + body.replace('<div id="gameShell">', '<div id="gameShell" inert>');
+  body = '<div id="mappLoading" role="status" data-version="' + version + '">正在准备钓场…</div>\n' + body.replace('<div id="gameShell">', '<div id="gameShell" inert>');
 
   const files = {};
   const art = parseBundle(await read("js/art-bundle.js"), "ART_BUNDLE");

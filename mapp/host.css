@@ -6,6 +6,9 @@
   font: 16px/1.7 "Microsoft YaHei", system-ui, sans-serif;
 }
 #hostStorageStatus { color: #cfa96c; }
+#mappLoading details { max-width: min(640px, 85vw); text-align: left; }
+#mappLoading summary { cursor: pointer; text-align: center; }
+#mappLoading pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: 13px/1.6 monospace; }
 :root[data-host-theme="light"] { color-scheme: light; }
 [data-host-theme="light"] #topbar { background: #e9eee5; --text: #263f36; --muted: #536d63; --gold-bright: #72531f; color: var(--text); }
 [data-host-theme="light"] #topbar .brand-name { color: #263f36; }

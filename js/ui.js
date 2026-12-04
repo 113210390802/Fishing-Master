@@ -1,14 +1,26 @@
 "use strict";
 /* ===== 目标！钓鱼大师：挑战世界篇 · 界面渲染 (PC + 移动端双端自适应) ===== */
 
-function uiEscape(value) {
-  return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
-  })[ch]);
+// Build nodes directly: the platform requires TrustedHTML for HTML string sinks.
+// Text children stay literal, including saved names and search input.
+function uiNode(tag, attributes, ...children) {
+  const element = document.createElement(tag);
+  return uiFillNode(element, attributes, children);
+}
+function uiSvg(tag, attributes, ...children) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  return uiFillNode(element, attributes, children);
+}
+function uiFillNode(element, attributes, children) {
+  for (const [name, value] of Object.entries(attributes || {})) {
+    if (value !== null && value !== undefined && value !== false) element.setAttribute(name, value === true ? "" : String(value));
+  }
+  element.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false));
+  return element;
 }
 function uiFishImage(item, className, alt, options) {
   const src = (typeof FishArt !== "undefined" && FishArt.image(item, options || { width: 520, height: 340 })) || "";
-  return '<img class="' + uiEscape(className) + '" src="' + uiEscape(src) + '" alt="' + uiEscape(alt) + '" draggable="false" decoding="async"' + (className === "fish-art" ? ' loading="lazy"' : '') + '>';
+  return uiNode("img", { class: className, src, alt, draggable: "false", decoding: "async", loading: className === "fish-art" ? "lazy" : null });
 }
 function baitById(baitId) {
   return BAITS.find((b) => b.id === baitId) || BAITS[0];
@@ -48,14 +60,13 @@ const ui = {
     const crest = typeof FishArt !== "undefined" && FishArt.crestImage ? FishArt.crestImage() : "";
     if (crest) {
       document.querySelectorAll(".brand-mark, .title-logo").forEach((el) => {
-        el.innerHTML = '<img class="crest-img" src="' + uiEscape(crest) + '" alt="" draggable="false">';
+        el.replaceChildren(uiNode("img", { class: "crest-img", src: crest, alt: "", draggable: "false" }));
         el.classList.add("has-crest");
       });
     }
     const trio = ["pirarucu", "coelacanth", "sakura_king"].map((id) => FISHES.find((f) => f.id === id)).filter(Boolean);
-    this.el("titleFishPreview").innerHTML = '<div class="title-triptych">' +
-      trio.map((f, idx) => '<span class="triptych-item item-' + idx + '">' + uiFishImage(f, "title-fish-art", f.name + "插画") + '</span>').join("") +
-      '</div>';
+    this.el("titleFishPreview").replaceChildren(uiNode("div", { class: "title-triptych" },
+      trio.map((f, idx) => uiNode("span", { class: "triptych-item item-" + idx }, uiFishImage(f, "title-fish-art", f.name + "插画")))));
 
     document.querySelectorAll("[data-scene-menu]").forEach(button => {
       button.addEventListener("click", () => this.toggleSceneMenu(button.dataset.sceneMenu));
@@ -232,7 +243,7 @@ const ui = {
     const chip = this.el("weatherChip");
     const W = WEATHERS[w];
     if (!W) return;
-    chip.innerHTML = W.emoji + " " + W.name;
+    chip.textContent = W.emoji + " " + W.name;
     chip.title = W.desc;
     chip.classList.remove("hidden");
   },
@@ -241,7 +252,7 @@ const ui = {
     const b = this.el("comboBadge");
     if (c >= 2) {
       b.classList.remove("hidden");
-      b.innerHTML = "🔥 x" + c + ' <i>×' + (mult || 1).toFixed(2) + "倍</i>";
+      b.replaceChildren("🔥 x" + c + " ", uiNode("i", null, "×" + (mult || 1).toFixed(2) + "倍"));
       b.classList.remove("punch");
       void b.offsetWidth;
       b.classList.add("punch");
@@ -263,7 +274,7 @@ const ui = {
     this.el("chargeFill").style.width = (p * 100).toFixed(1) + "%";
     const dist = (6 + p * 34).toFixed(1);
     if (this.el("chargeAmount")) {
-      this.el("chargeAmount").innerHTML = Math.round(p * 100) + "<small>% · " + dist + "m</small>";
+      this.el("chargeAmount").replaceChildren(String(Math.round(p * 100)), uiNode("small", null, "% · " + dist + "m"));
     }
     wrap.classList.toggle("deep", p >= DEEP_POWER);
   },
@@ -274,7 +285,7 @@ const ui = {
     bar.classList.remove("hidden");
     bar.classList.toggle("boss-fight", !!item.boss);
     this.el("fightName").textContent = item.name;
-    this.el("fightFish").innerHTML = uiFishImage(item, "fight-fish-art", "");
+    this.el("fightFish").replaceChildren(uiFishImage(item, "fight-fish-art", ""));
     this.el("fightMeta").textContent = R.fishMaxStamina > R.humanMaxStamina
       ? "鱼力超过耐力 · 建议升级鱼竿"
       : (R.hookSite === "tail" ? "尾部挂钩" : R.profile.label) + " · 鱼竿 Lv." + (R.rodLv + 1);
@@ -335,29 +346,31 @@ const ui = {
       if (token !== this._resultToken) return;
       this._resultTimer = null;
       const r = RARITY[p.item.rarity] || RARITY.N;
-      let badges = "";
-      if (p.item.boss) badges += '<span class="badge boss">👑 悬赏红鱼 BOSS</span>';
-      if (p.isNew) badges += '<span class="badge new">✦ 首次收录</span>';
-      if (p.isHuge) badges += '<span class="badge huge">♛ 巨型纪录</span>';
-      badges += '<span class="badge rarity-pill" data-background="' + uiEscape(r.color) + '">' + uiEscape(r.name) + "</span>";
+      const badges = [];
+      if (p.item.boss) badges.push(uiNode("span", { class: "badge boss" }, "👑 悬赏红鱼 BOSS"));
+      if (p.isNew) badges.push(uiNode("span", { class: "badge new" }, "✦ 首次收录"));
+      if (p.isHuge) badges.push(uiNode("span", { class: "badge huge" }, "♛ 巨型纪录"));
+      badges.push(uiNode("span", { class: "badge rarity-pill", "data-background": r.color }, r.name));
       const titleId = "resultTitle";
-      card.className = "r-" + uiEscape(p.item.rarity) + (p.item.rarity === "SSR" || p.item.special === "axe" ? " ssr" : "") + (p.item.boss ? " boss-card" : "");
+      card.className = "r-" + p.item.rarity + (p.item.rarity === "SSR" || p.item.special === "axe" ? " ssr" : "") + (p.item.boss ? " boss-card" : "");
       card.setAttribute("role", "dialog");
       card.setAttribute("aria-modal", "true");
       card.setAttribute("aria-labelledby", titleId);
       card.setAttribute("aria-live", "polite");
       card.setAttribute("tabindex", "-1");
-      const art = '<div class="r-emoji result-art"><span class="result-plate-no">WORLD PLATE Nº ' + idxNo + '</span>' + uiFishImage(p.item, "r-fish-art", p.item.name, { width: 900, height: 540 }) + '<span class="result-art-caption">WORLD TOUR · ' + uiEscape(p.item.id.toUpperCase()) + '</span></div>';
-      card.innerHTML =
-        '<div class="r-title" id="' + titleId + '">' + uiEscape(p.title) + "</div>" +
-        art +
-        '<div class="r-name">' + uiEscape(p.item.name) + "</div>" +
-        '<div class="r-badges">' + badges + "</div>" +
-        (p.w ? '<div class="r-weight">实测鱼重 <b id="rWeight">0.00</b> <small>kg</small></div>' : "") +
-        '<div class="r-flavor">“' + uiEscape(p.flavor) + "”</div>" +
-        (p.mult && p.mult > 1 ? '<div class="r-combo">🔥 连竿加成 ×' + Number(p.mult).toFixed(2) + "</div>" : "") +
-        '<div class="r-gain">🪙 +' + uiEscape(p.gain) + " 金币</div>" +
-        '<button id="resultOk" class="bigbtn">' + uiEscape(p.btn) + "</button>";
+      const art = uiNode("div", { class: "r-emoji result-art" },
+        uiNode("span", { class: "result-plate-no" }, "WORLD PLATE Nº " + idxNo),
+        uiFishImage(p.item, "r-fish-art", p.item.name, { width: 900, height: 540 }),
+        uiNode("span", { class: "result-art-caption" }, "WORLD TOUR · " + p.item.id.toUpperCase()));
+      card.replaceChildren(
+        uiNode("div", { class: "r-title", id: titleId }, p.title), art,
+        uiNode("div", { class: "r-name" }, p.item.name),
+        uiNode("div", { class: "r-badges" }, badges),
+        ...(p.w ? [uiNode("div", { class: "r-weight" }, "实测鱼重 ", uiNode("b", { id: "rWeight" }, "0.00"), " ", uiNode("small", null, "kg"))] : []),
+        uiNode("div", { class: "r-flavor" }, "“" + p.flavor + "”"),
+        ...(p.mult && p.mult > 1 ? [uiNode("div", { class: "r-combo" }, "🔥 连竿加成 ×" + Number(p.mult).toFixed(2))] : []),
+        uiNode("div", { class: "r-gain" }, "🪙 +" + p.gain + " 金币"),
+        uiNode("button", { id: "resultOk", class: "bigbtn" }, p.btn));
       uiApplyLayout(card);
       mask.classList.remove("hidden");
       const ok = this.el("resultOk");
@@ -430,7 +443,7 @@ const ui = {
   renderBaitBar(save) {
     const wrap = this.el("baitBar");
     if (!wrap) return;
-    wrap.innerHTML = "";
+    wrap.replaceChildren();
     const owned = save.ownedBaits || { 0: true };
     const cur = save.curBait ?? save.baitLv ?? 0;
     const current = BAITS[cur] || BAITS[0];
@@ -449,13 +462,13 @@ const ui = {
         btn.className = "bait-chip" + (isActive ? " active" : "");
         btn.setAttribute("aria-pressed", String(isActive));
         btn.title = b.name + "（快捷键 " + (idx + 1) + "）：" + b.desc;
-        btn.innerHTML = '<span class="bait-emo">' + b.emoji + '</span><span class="bait-nm">' + uiEscape(b.name) + '</span>';
+        btn.replaceChildren(uiNode("span", { class: "bait-emo" }, b.emoji), uiNode("span", { class: "bait-nm" }, b.name));
         btn.onclick = () => { selectBait(idx); if (G.state === STATE.IDLE) this.closeSceneMenu(); };
       } else {
         const canAfford = save.coins >= b.price;
         btn.className = "bait-chip locked" + (canAfford ? " canbuy" : "");
         btn.title = "点击解锁「" + b.name + "」(" + b.price + " 金币)：" + b.desc;
-        btn.innerHTML = '<span class="bait-emo">🔒</span><span class="bait-nm">' + uiEscape(b.name) + '</span><b>' + b.price + '🪙</b>';
+        btn.replaceChildren(uiNode("span", { class: "bait-emo" }, "🔒"), uiNode("span", { class: "bait-nm" }, b.name), uiNode("b", null, b.price + "🪙"));
         btn.onclick = () => {
           if (save.coins >= b.price) { buyBait(idx); if (G.state === STATE.IDLE) this.closeSceneMenu(); }
           else this.toast("购买「" + b.name + "」还差 " + (b.price - save.coins) + " 🪙");
@@ -475,9 +488,9 @@ const ui = {
         const caught = (save.fish[boss.id]?.n || 0) > 0;
         const fav = baitById(boss.prefBait);
         bossChip.classList.toggle("done", caught);
-        bossChip.innerHTML = caught
-          ? '<span>✓ 红鱼【' + uiEscape(boss.name) + '】已降伏</span>'
-          : '<span>👑 本域红鱼：<b>' + uiEscape(boss.name) + '</b> · 喜 ' + fav.emoji + uiEscape(fav.name) + '</span>';
+        bossChip.replaceChildren(caught
+          ? uiNode("span", null, "✓ 红鱼【" + boss.name + "】已降伏")
+          : uiNode("span", null, "👑 本域红鱼：", uiNode("b", null, boss.name), " · 喜 " + fav.emoji + fav.name));
       }
     }
   },
@@ -529,9 +542,7 @@ const ui = {
     const card = this.el("worldCard");
     if (!card) return;
 
-    // 构建航线折线 SVG 点列
-    const pts = LOCATIONS.map((l) => `${l.mapX},${l.mapY}`).join(" ");
-    const pinsHtml = LOCATIONS.map((loc, idx) => {
+    const pins = LOCATIONS.map((loc) => {
       const unlocked = !!save.unlocked[loc.id];
       const active = save.curLoc === loc.id;
       const canBuy = !unlocked && save.coins >= loc.price;
@@ -539,13 +550,15 @@ const ui = {
       const gotHere = locFishAll(loc.id).filter((f) => (save.fish[f.id]?.n || 0) > 0).length;
       const thumb = typeof FishArt !== "undefined" && FishArt.locationThumb ? FishArt.locationThumb(loc.id) : "";
       const stateCls = active ? " active" : unlocked ? " unlocked" : canBuy ? " locked canbuy" : " locked";
-      return '<button type="button" class="wmap-pin' + stateCls + '" data-wloc="' + uiEscape(loc.id) + '" data-left-pct="' + loc.mapX + '" data-top-pct="' + loc.mapY + '" title="' + uiEscape(loc.name + "：" + loc.desc) + '">' +
-        '<span class="wmap-pin-ring">' + (thumb ? '<img src="' + uiEscape(thumb) + '" alt="" draggable="false">' : loc.emoji) + '</span>' +
-        '<span class="wmap-pin-tag"><b>' + loc.flag + ' ' + uiEscape(loc.short || loc.name) + '</b><small>' +
-        (unlocked ? (active ? '✈️ 当前 · ' : '') + gotHere + '/' + totalHere : '🔒 ' + loc.price + '🪙') + '</small></span></button>';
-    }).join("");
+      return uiNode("button", { type: "button", class: "wmap-pin" + stateCls, "data-wloc": loc.id,
+        "data-left-pct": loc.mapX, "data-top-pct": loc.mapY, title: loc.name + "：" + loc.desc },
+        uiNode("span", { class: "wmap-pin-ring" }, thumb ? uiNode("img", { src: thumb, alt: "", draggable: "false" }) : loc.emoji),
+        uiNode("span", { class: "wmap-pin-tag" },
+          uiNode("b", null, loc.flag + " " + (loc.short || loc.name)),
+          uiNode("small", null, unlocked ? (active ? "✈️ 当前 · " : "") + gotHere + "/" + totalHere : "🔒 " + loc.price + "🪙")));
+    });
 
-    const lettersHtml = GRANDPA_LETTERS.map((letter, idx) => {
+    const letters = GRANDPA_LETTERS.map((letter, idx) => {
       const loc = LOCATIONS.find((l) => l.id === letter.loc);
       const boss = FISHES.find((f) => f.id === letter.targetId);
       const fav = baitById(boss?.prefBait);
@@ -554,47 +567,52 @@ const ui = {
       const locUnlocked = !!save.unlocked[letter.loc];
       const highlight = focusLocId === letter.loc ? " focus-letter" : "";
 
-      let actionBtn = "";
+      let actionBtn;
       if (caught && !claimed) {
-        actionBtn = '<button type="button" class="letter-btn claim" data-claim-letter="' + uiEscape(letter.id) + '">🎁 领取悬赏 +' + letter.reward + '🪙 · 授勋「' + uiEscape(letter.title) + '」</button>';
+        actionBtn = uiNode("button", { type: "button", class: "letter-btn claim", "data-claim-letter": letter.id }, "🎁 领取悬赏 +" + letter.reward + "🪙 · 授勋「" + letter.title + "」");
       } else if (claimed) {
-        actionBtn = '<span class="letter-stamp">✓ 已授勋「' + uiEscape(letter.title) + '」</span>';
+        actionBtn = uiNode("span", { class: "letter-stamp" }, "✓ 已授勋「" + letter.title + "」");
       } else if (locUnlocked) {
-        actionBtn = '<button type="button" class="letter-btn go" data-go-loc="' + uiEscape(letter.loc) + '">' + (save.curLoc === letter.loc ? '📍 已在此水域 · 去下竿' : '✈️ 飞往' + uiEscape(loc?.short || '该水域')) + '</button>';
+        actionBtn = uiNode("button", { type: "button", class: "letter-btn go", "data-go-loc": letter.loc }, save.curLoc === letter.loc ? "📍 已在此水域 · 去下竿" : "✈️ 飞往" + (loc?.short || "该水域"));
       } else {
         const afford = save.coins >= (loc?.price || 0);
-        actionBtn = '<button type="button" class="letter-btn unlock' + (afford ? ' canbuy' : '') + '" data-unlock-loc="' + uiEscape(letter.loc) + '">🔒 解锁钓场 (' + (loc?.price || 0) + '🪙)</button>';
+        actionBtn = uiNode("button", { type: "button", class: "letter-btn unlock" + (afford ? " canbuy" : ""), "data-unlock-loc": letter.loc }, "🔒 解锁钓场 (" + (loc?.price || 0) + "🪙)");
       }
 
-      return '<article class="letter-card' + (claimed ? ' done' : caught ? ' ready' : '') + highlight + '">' +
-        '<div class="letter-boss-art">' + (boss ? uiFishImage(boss, "letter-fish-img", boss.name) : '') + '<span class="letter-bait-tag">喜 ' + fav.emoji + ' ' + uiEscape(fav.name) + '</span></div>' +
-        '<div class="letter-body"><div class="letter-kicker"><span>✉️ 信件 0' + (idx + 1) + ' · ' + (loc ? loc.flag + ' ' + uiEscape(loc.name) : '') + '</span><b>赏金 ' + letter.reward + '🪙</b></div>' +
-        '<h3>' + uiEscape(letter.subject) + '</h3><p>' + uiEscape(letter.clue) + '</p>' +
-        '<div class="letter-foot"><span>目标红鱼：<strong>' + uiEscape(boss?.name || '') + '</strong></span>' + actionBtn + '</div></div></article>';
-    }).join("");
+      return uiNode("article", { class: "letter-card" + (claimed ? " done" : caught ? " ready" : "") + highlight },
+        uiNode("div", { class: "letter-boss-art" }, boss ? uiFishImage(boss, "letter-fish-img", boss.name) : null,
+          uiNode("span", { class: "letter-bait-tag" }, "喜 " + fav.emoji + " " + fav.name)),
+        uiNode("div", { class: "letter-body" },
+          uiNode("div", { class: "letter-kicker" },
+            uiNode("span", null, "✉️ 信件 0" + (idx + 1) + " · " + (loc ? loc.flag + " " + loc.name : "")),
+            uiNode("b", null, "赏金 " + letter.reward + "🪙")),
+          uiNode("h3", null, letter.subject), uiNode("p", null, letter.clue),
+          uiNode("div", { class: "letter-foot" }, uiNode("span", null, "目标红鱼：", uiNode("strong", null, boss?.name || "")), actionBtn)));
+    });
 
-    card.innerHTML =
-      '<button class="specimen-close world-close" type="button" aria-label="关闭世界巡回地图">×</button>' +
-      '<div class="world-modal-head"><span class="eyebrow">WORLD FISHING TOUR · 全球巡回航线与爷爷来信</span><h2 id="worldModalTitle">世界挑战航线图 <small>当前称号：「' + uiEscape(save.rankTitle || "见习钓手") + '」</small></h2></div>' +
-      '<div class="world-map-stage" aria-label="七大洲际钓场航线图">' +
-        '<svg class="world-map-svg" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">' +
-          '<defs><linearGradient id="wmSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#13363d"/><stop offset="100%" stop-color="#0a2026"/></linearGradient></defs>' +
-          '<rect width="100" height="56" fill="url(#wmSea)"/>' +
-          '<g stroke="rgba(182,218,204,0.09)" stroke-width="0.25"><line x1="0" y1="14" x2="100" y2="14"/><line x1="0" y1="28" x2="100" y2="28"/><line x1="0" y1="42" x2="100" y2="42"/><line x1="25" y1="0" x2="25" y2="56"/><line x1="50" y1="0" x2="50" y2="56"/><line x1="75" y1="0" x2="75" y2="56"/></g>' +
-          '<g fill="rgba(148,188,162,0.20)" stroke="rgba(195,226,198,0.28)" stroke-width="0.3">' +
-            '<path d="M8,10 L26,9 L32,20 L24,29 L15,26 L9,18 Z"/>' +
-            '<path d="M25,31 L36,33 L35,49 L28,53 L24,42 Z"/>' +
-            '<path d="M43,9 L57,8 L59,19 L46,21 L42,15 Z"/>' +
-            '<path d="M45,23 L60,24 L62,38 L54,48 L48,43 L45,31 Z"/>' +
-            '<path d="M58,9 L89,10 L92,26 L78,33 L66,29 L60,19 Z"/>' +
-            '<path d="M77,38 L90,37 L92,46 L80,48 Z"/>' +
-          '</g>' +
-          '<polyline points="' + LOCATIONS.map((l) => `${l.mapX},${(l.mapY * 0.56).toFixed(1)}`).join(" ") + '" fill="none" stroke="rgba(245,212,128,0.55)" stroke-width="0.55" stroke-dasharray="1.4 1.2"/>' +
-        '</svg>' +
-        pinsHtml +
-      '</div>' +
-      '<div class="world-letters-head"><span class="eyebrow">GRANDPA’S CHALLENGE LETTERS · 爷爷的红鱼悬赏来信</span><span>对口鱼饵 + ≥72% 深水远投，更容易遭遇各洲红鱼 BOSS</span></div>' +
-      '<div class="grandpa-letters-list">' + lettersHtml + '</div>';
+    const map = uiSvg("svg", { class: "world-map-svg", viewBox: "0 0 100 56", preserveAspectRatio: "none", "aria-hidden": "true" },
+      uiSvg("defs", null, uiSvg("linearGradient", { id: "wmSea", x1: 0, y1: 0, x2: 0, y2: 1 },
+        uiSvg("stop", { offset: "0%", "stop-color": "#13363d" }), uiSvg("stop", { offset: "100%", "stop-color": "#0a2026" }))),
+      uiSvg("rect", { width: 100, height: 56, fill: "url(#wmSea)" }),
+      uiSvg("g", { stroke: "rgba(182,218,204,0.09)", "stroke-width": 0.25 },
+        [14, 28, 42].map(y => uiSvg("line", { x1: 0, y1: y, x2: 100, y2: y })),
+        [25, 50, 75].map(x => uiSvg("line", { x1: x, y1: 0, x2: x, y2: 56 }))),
+      uiSvg("g", { fill: "rgba(148,188,162,0.20)", stroke: "rgba(195,226,198,0.28)", "stroke-width": 0.3 },
+        ["M8,10 L26,9 L32,20 L24,29 L15,26 L9,18 Z", "M25,31 L36,33 L35,49 L28,53 L24,42 Z",
+          "M43,9 L57,8 L59,19 L46,21 L42,15 Z", "M45,23 L60,24 L62,38 L54,48 L48,43 L45,31 Z",
+          "M58,9 L89,10 L92,26 L78,33 L66,29 L60,19 Z", "M77,38 L90,37 L92,46 L80,48 Z"].map(d => uiSvg("path", { d }))),
+      uiSvg("polyline", { points: LOCATIONS.map(l => `${l.mapX},${(l.mapY * 0.56).toFixed(1)}`).join(" "),
+        fill: "none", stroke: "rgba(245,212,128,0.55)", "stroke-width": 0.55, "stroke-dasharray": "1.4 1.2" }));
+    card.replaceChildren(
+      uiNode("button", { class: "specimen-close world-close", type: "button", "aria-label": "关闭世界巡回地图" }, "×"),
+      uiNode("div", { class: "world-modal-head" },
+        uiNode("span", { class: "eyebrow" }, "WORLD FISHING TOUR · 全球巡回航线与爷爷来信"),
+        uiNode("h2", { id: "worldModalTitle" }, "世界挑战航线图 ", uiNode("small", null, "当前称号：「" + (save.rankTitle || "见习钓手") + "」"))),
+      uiNode("div", { class: "world-map-stage", "aria-label": "七大洲际钓场航线图" }, map, pins),
+      uiNode("div", { class: "world-letters-head" },
+        uiNode("span", { class: "eyebrow" }, "GRANDPA’S CHALLENGE LETTERS · 爷爷的红鱼悬赏来信"),
+        uiNode("span", null, "对口鱼饵 + ≥72% 深水远投，更容易遭遇各洲红鱼 BOSS")),
+      uiNode("div", { class: "grandpa-letters-list" }, letters));
 
     uiApplyLayout(card);
     card.querySelector(".world-close").onclick = () => this.closeWorldModal();
@@ -646,7 +664,7 @@ const ui = {
   /* ---------- 钓点选择条 ---------- */
   renderLocbar(save) {
     const bar = this.el("locbar");
-    bar.innerHTML = "";
+    bar.replaceChildren();
     const current = LOCATIONS.find((l) => l.id === save.curLoc) || LOCATIONS[0];
     this.el("currentLocation").textContent = current.short || current.name;
     this.el("locationToggle").setAttribute("aria-label", "切换钓场，当前" + current.name);
@@ -661,14 +679,14 @@ const ui = {
       const btn = document.createElement("button");
       btn.type = "button";
       const thumb = typeof FishArt !== "undefined" && FishArt.locationThumb ? FishArt.locationThumb(loc.id) : "";
-      const thumbHtml = thumb ? '<img class="loc-thumb" src="' + uiEscape(thumb) + '" alt="" draggable="false">' : '<span class="loc-dot" aria-hidden="true"></span>';
+      const thumbNode = thumb ? uiNode("img", { class: "loc-thumb", src: thumb, alt: "", draggable: "false" }) : uiNode("span", { class: "loc-dot", "aria-hidden": "true" });
       const totalHere = locFishAll(loc.id).length;
       const gotHere = locFishAll(loc.id).filter((f) => (save.fish[f.id]?.n || 0) > 0).length;
-      const tally = '<small class="loc-tally' + (gotHere === totalHere ? " full" : "") + '">' + (gotHere === totalHere ? "👑 " : "") + gotHere + "/" + totalHere + "</small>";
+      const tally = uiNode("small", { class: "loc-tally" + (gotHere === totalHere ? " full" : "") }, (gotHere === totalHere ? "👑 " : "") + gotHere + "/" + totalHere);
 
       if (save.unlocked[loc.id]) {
         btn.className = "locchip" + (save.curLoc === loc.id ? " active" : "");
-        btn.innerHTML = thumbHtml + "<span>" + uiEscape(loc.short || loc.name) + "</span>" + tally;
+        btn.replaceChildren(thumbNode, uiNode("span", null, loc.short || loc.name), tally);
         btn.setAttribute("aria-pressed", String(save.curLoc === loc.id));
         btn.title = loc.name + "：" + loc.desc;
         btn.onclick = () => { switchLoc(loc.id); this.closeSceneMenu(); };
@@ -676,7 +694,7 @@ const ui = {
         const canBuy = save.coins >= loc.price;
         btn.className = "locchip locked" + (canBuy ? " canbuy" : "");
         btn.title = loc.name + "（解锁需 " + loc.price + " 金币）";
-        btn.innerHTML = thumbHtml + "<span>🔒 " + uiEscape(loc.short || loc.name) + "</span><b>" + loc.price + "🪙</b>";
+        btn.replaceChildren(thumbNode, uiNode("span", null, "🔒 " + (loc.short || loc.name)), uiNode("b", null, loc.price + "🪙"));
         btn.onclick = () => {
           if (save.coins < loc.price) {
             this.toast("金币不足，还差 " + (loc.price - save.coins) + " 🪙");
@@ -697,10 +715,27 @@ const ui = {
     const view = this.el("view-book"), total = FISHES.length + JUNKS.length;
     const got = bookCount(save), pct = Math.round(got / total * 100);
     const f = this._bookFilters || (this._bookFilters = { query: "", habitat: "all", rank: "all", owned: "all" });
-    view.innerHTML =
-      '<div class="archive-header"><div><h1>世界图鉴</h1><span>' + got + ' / ' + total + ' 已收录 · ' + pct + '%</span></div><button type="button" id="exportPosterBtn" class="poster-btn">导出本页图鉴</button></div>' +
-      '<div class="book-toolbar"><label class="book-search"><span aria-hidden="true">⌕</span><input id="bookSearch" type="search" placeholder="搜索鱼名、地区或喜好鱼饵（如：腔棘鱼 / 亚马逊 / 磷虾）…" aria-label="搜索鱼类与收藏" value="' + uiEscape(f.query) + '"></label><label class="book-select"><span>稀有度</span><select id="bookRank" aria-label="按稀有度筛选"><option value="all">全部稀有度</option><option value="BOSS">👑 悬赏红鱼 BOSS</option>' + Object.entries(RARITY).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join("") + '</select></label><label class="book-select"><span>收集状态</span><select id="bookOwned" aria-label="按收集状态筛选"><option value="all">所有记录</option><option value="caught">已收录</option><option value="missing">待发现</option></select></label></div>' +
-      '<div class="book-habitats" role="group" aria-label="按栖息水域筛选"><button type="button" data-habitat="all">全球水域</button>' + LOCATIONS.map((l) => '<button type="button" data-habitat="' + l.id + '">' + l.flag + ' ' + uiEscape(l.short || l.name) + '</button>').join("") + '<button type="button" data-habitat="junk">远洋遗物</button></div><div id="bookMilestones" class="collection-milestones"></div><p id="bookResultCount" class="book-result-count" role="status" aria-live="polite"></p><div id="bookPager" class="book-pager"></div><div id="bookGrid"></div>';
+    view.replaceChildren(
+      uiNode("div", { class: "archive-header" },
+        uiNode("div", null, uiNode("h1", null, "世界图鉴"), uiNode("span", null, got + " / " + total + " 已收录 · " + pct + "%")),
+        uiNode("button", { type: "button", id: "exportPosterBtn", class: "poster-btn" }, "导出本页图鉴")),
+      uiNode("div", { class: "book-toolbar" },
+        uiNode("label", { class: "book-search" }, uiNode("span", { "aria-hidden": "true" }, "⌕"),
+          uiNode("input", { id: "bookSearch", type: "search", placeholder: "搜索鱼名、地区或喜好鱼饵（如：腔棘鱼 / 亚马逊 / 磷虾）…", "aria-label": "搜索鱼类与收藏", value: f.query })),
+        uiNode("label", { class: "book-select" }, uiNode("span", null, "稀有度"),
+          uiNode("select", { id: "bookRank", "aria-label": "按稀有度筛选" },
+            uiNode("option", { value: "all" }, "全部稀有度"), uiNode("option", { value: "BOSS" }, "👑 悬赏红鱼 BOSS"),
+            Object.entries(RARITY).map(([id, r]) => uiNode("option", { value: id }, r.name)))),
+        uiNode("label", { class: "book-select" }, uiNode("span", null, "收集状态"),
+          uiNode("select", { id: "bookOwned", "aria-label": "按收集状态筛选" },
+            uiNode("option", { value: "all" }, "所有记录"), uiNode("option", { value: "caught" }, "已收录"), uiNode("option", { value: "missing" }, "待发现")))),
+      uiNode("div", { class: "book-habitats", role: "group", "aria-label": "按栖息水域筛选" },
+        uiNode("button", { type: "button", "data-habitat": "all" }, "全球水域"),
+        LOCATIONS.map(l => uiNode("button", { type: "button", "data-habitat": l.id }, l.flag + " " + (l.short || l.name))),
+        uiNode("button", { type: "button", "data-habitat": "junk" }, "远洋遗物")),
+      uiNode("div", { id: "bookMilestones", class: "collection-milestones" }),
+      uiNode("p", { id: "bookResultCount", class: "book-result-count", role: "status", "aria-live": "polite" }),
+      uiNode("div", { id: "bookPager", class: "book-pager" }), uiNode("div", { id: "bookGrid" }));
     uiApplyLayout(view);
     this.el("bookRank").value = f.rank;
     this.el("bookOwned").value = f.owned;
@@ -749,19 +784,22 @@ const ui = {
     this._bookPageItems=pageItems;
     this.el("bookResultCount").textContent = "共 " + items.length + " 项 · 本页 " + pageItems.length + " 项 · 点开查看鱼饵、水层和天气";
     this.el("exportPosterBtn").disabled=!items.length;
-    this.el("bookPager").innerHTML='<button type="button" id="bookPrev" '+(f.page===0?'disabled':'')+'>← 上一页</button><span>'+(f.page+1)+' / '+pages+'</span><button type="button" id="bookNext" '+(f.page===pages-1?'disabled':'')+'>下一页 →</button>';
+    this.el("bookPager").replaceChildren(
+      uiNode("button", { type: "button", id: "bookPrev", disabled: f.page === 0 }, "← 上一页"),
+      uiNode("span", null, (f.page + 1) + " / " + pages),
+      uiNode("button", { type: "button", id: "bookNext", disabled: f.page === pages - 1 }, "下一页 →"));
     this.el("bookPrev").onclick=()=>{f.page--;this.renderBookCards(S);};
     this.el("bookNext").onclick=()=>{f.page++;this.renderBookCards(S);};
     this.el("bookPager").hidden=pages===1;
     const milestoneLoc=LOCATIONS.find(l=>l.id===f.habitat) || LOCATIONS.find(l=>l.id===save.curLoc);
     const collected=fishCollectionCount(save,milestoneLoc.id);
     this.el("bookMilestones").hidden=f.habitat==="junk";
-    this.el("bookMilestones").innerHTML='<span>'+uiEscape(milestoneLoc.short)+' · '+collected+'/50</span>'+COLLECTION_STEPS.map(target=>{
+    this.el("bookMilestones").replaceChildren(uiNode("span", null, milestoneLoc.short + " · " + collected + "/50"), ...COLLECTION_STEPS.map(target=>{
       const claimed=!!save.collectionRewards[collectionMilestoneKey(milestoneLoc.id,target)],ready=collected>=target;
-      return '<button type="button" data-collection-step="'+target+'" '+(claimed||!ready?'disabled':'')+'>'+target+' 种 · '+(claimed?'已领取':(ready?'领取 ':'')+'🪙 '+collectionReward(milestoneLoc.id,target))+'</button>';
-    }).join('');
+      return uiNode("button", { type: "button", "data-collection-step": target, disabled: claimed || !ready }, target + " 种 · " + (claimed ? "已领取" : (ready ? "领取 " : "") + "🪙 " + collectionReward(milestoneLoc.id, target)));
+    }));
     this.el("bookMilestones").querySelectorAll('[data-collection-step]').forEach(button=>{button.onclick=()=>{if(claimCollectionReward(milestoneLoc.id,Number(button.dataset.collectionStep)))this.renderBookCards(S);};});
-    let html = "";
+    const sections = [];
     const groups = [
       ...LOCATIONS.map((l) => ({ id: l.id, name: l.flag + " " + l.name, subtitle: l.collectionScope || l.region })),
       { id: "junk", name: "🧭 远洋与水底秘宝遗物", subtitle: "OCEAN RELICS & TREASURES" },
@@ -771,10 +809,18 @@ const ui = {
       if (!list.length) return;
       const owned = list.filter((item) => ((item.rarity === "T" ? save.junk : save.fish)[item.id]?.n || 0) > 0).length;
       const complete = group.id !== "junk" && locFishAll(group.id).every(f=>save.fish[f.id]?.n>0);
-      const crown = complete ? '<b class="habitat-crown">👑 赛区制霸</b>' : '';
-      html += '<section class="collection-section"><div class="collection-heading"><div><span class="eyebrow">' + uiEscape(group.subtitle) + '</span><h2>' + group.name + crown + '</h2></div><span>' + owned + ' / ' + list.length + ' 已收录</span></div><div class="cards">' + list.map((item) => this.fishCard(save, item)).join("") + '</div></section>';
+      const crown = complete ? uiNode("b", { class: "habitat-crown" }, "👑 赛区制霸") : null;
+      sections.push(uiNode("section", { class: "collection-section" },
+        uiNode("div", { class: "collection-heading" },
+          uiNode("div", null, uiNode("span", { class: "eyebrow" }, group.subtitle), uiNode("h2", null, group.name, crown)),
+          uiNode("span", null, owned + " / " + list.length + " 已收录")),
+        uiNode("div", { class: "cards" }, list.map(item => this.fishCard(save, item)))));
     });
-    this.el("bookGrid").innerHTML = html || '<div class="book-empty"><span aria-hidden="true">⌕</span><h2>未找到匹配的图鉴记录</h2><p>换个关键词，或清除筛选条件查看全部世界名鱼。</p><button id="clearBookFilters" class="outline-btn" type="button">清除筛选</button></div>';
+    if (!sections.length) sections.push(uiNode("div", { class: "book-empty" },
+      uiNode("span", { "aria-hidden": "true" }, "⌕"), uiNode("h2", null, "未找到匹配的图鉴记录"),
+      uiNode("p", null, "换个关键词，或清除筛选条件查看全部世界名鱼。"),
+      uiNode("button", { id: "clearBookFilters", class: "outline-btn", type: "button" }, "清除筛选")));
+    this.el("bookGrid").replaceChildren(...sections);
     this.el("clearBookFilters")?.addEventListener("click", () => { this._bookFilters = { query: "", habitat: "all", rank: "all", owned: "all" }; this.renderBook(S); this.el("bookSearch").focus(); });
   },
 
@@ -785,7 +831,15 @@ const ui = {
     const fav = item.prefBait ? baitById(item.prefBait) : null;
     const baitHint = fav ? ' · 喜' + fav.emoji : '';
     const rankLabel = item.boss ? "👑 红鱼" : rank.name;
-    return '<button type="button" class="fcard r-' + item.rarity + (item.boss ? ' is-boss' : '') + (got ? ' collected' : ' undiscovered') + '" data-specimen="' + uiEscape(item.id) + '" aria-label="查看' + uiEscape(item.name) + '，' + (got ? '已收录' : '待发现') + '"><span class="fc-top"><span class="fc-number">Nº ' + no + '</span><span class="fc-state' + (got ? ' done' : '') + '">' + (got ? '✓ 已收录' : '待发现') + '</span></span><span class="fc-illustration">' + uiFishImage(item, "fish-art", item.name) + '<span class="specimen-rule" aria-hidden="true"></span></span><span class="fc-caption"><span><span class="fc-name">' + uiEscape(item.name) + '</span><span class="fc-meta">' + (got ? '捕获 ' + rec.n + ' 次' + (rec.maxW ? ' · ' + rec.maxW + ' kg' : '') : (item.rarity === 'T' ? '水底遗落的远洋故事' : item.wMin + '–' + item.wMax + ' kg' + baitHint)) + '</span></span><span class="fc-rank' + (item.boss ? ' boss-rank' : '') + '">' + rankLabel + '</span></span></button>';
+    return uiNode("button", { type: "button", class: "fcard r-" + item.rarity + (item.boss ? " is-boss" : "") + (got ? " collected" : " undiscovered"),
+      "data-specimen": item.id, "aria-label": "查看" + item.name + "，" + (got ? "已收录" : "待发现") },
+      uiNode("span", { class: "fc-top" }, uiNode("span", { class: "fc-number" }, "Nº " + no),
+        uiNode("span", { class: "fc-state" + (got ? " done" : "") }, got ? "✓ 已收录" : "待发现")),
+      uiNode("span", { class: "fc-illustration" }, uiFishImage(item, "fish-art", item.name), uiNode("span", { class: "specimen-rule", "aria-hidden": "true" })),
+      uiNode("span", { class: "fc-caption" },
+        uiNode("span", null, uiNode("span", { class: "fc-name" }, item.name),
+          uiNode("span", { class: "fc-meta" }, got ? "捕获 " + rec.n + " 次" + (rec.maxW ? " · " + rec.maxW + " kg" : "") : (item.rarity === "T" ? "水底遗落的远洋故事" : item.wMin + "–" + item.wMax + " kg" + baitHint))),
+        uiNode("span", { class: "fc-rank" + (item.boss ? " boss-rank" : "") }, rankLabel)));
   },
   junkCard(save, item) { return this.fishCard(save, item); },
 
@@ -807,22 +861,43 @@ const ui = {
           : "在这片水域耐心等待，留意浮漂信号。";
     const index = (this._visibleItems || FISHES).findIndex((x) => x.id === id);
     const list = this._visibleItems || FISHES;
-    let scaleHtml = "";
+    let scale = null;
     if (item.rarity !== "T" && item.wMax > item.wMin) {
       const capMax = +(item.wMax * 1.5).toFixed(2);
       const normPct = Math.round(((item.wMax - item.wMin) / (capMax - item.wMin)) * 100);
       const best = rec?.maxW || 0;
       const markerPct = best > 0 ? Math.max(2, Math.min(98, Math.round(((best - item.wMin) / (capMax - item.wMin)) * 100))) : 0;
       const isKing = best > item.wMax;
-      scaleHtml = '<div class="weight-ruler" aria-hidden="true"><div class="wr-head"><span>标准体型 (' + item.wMin + '–' + item.wMax + ' kg)</span><span>' + (best > 0 ? (isKing ? '♛ 巨物王冠 ' : '个人纪录 ') + best + ' kg' : '捕获后点亮标尺') + '</span></div><div class="wr-track"><div class="wr-normal" data-width-pct="' + normPct + '%"></div><div class="wr-king" data-left-pct="' + normPct + '%"></div>' + (best > 0 ? '<i class="wr-pin' + (isKing ? ' king' : '') + '" data-left-pct="' + markerPct + '%"></i>' : '') + '</div></div>';
+      scale = uiNode("div", { class: "weight-ruler", "aria-hidden": "true" },
+        uiNode("div", { class: "wr-head" }, uiNode("span", null, "标准体型 (" + item.wMin + "–" + item.wMax + " kg)"),
+          uiNode("span", null, best > 0 ? (isKing ? "♛ 巨物王冠 " : "个人纪录 ") + best + " kg" : "捕获后点亮标尺")),
+        uiNode("div", { class: "wr-track" },
+          uiNode("div", { class: "wr-normal", "data-width-pct": normPct }),
+          uiNode("div", { class: "wr-king", "data-left-pct": normPct }),
+          best > 0 ? uiNode("i", { class: "wr-pin" + (isKing ? " king" : ""), "data-left-pct": markerPct }) : null));
     }
-    card.innerHTML =
-      '<button class="specimen-close" type="button" aria-label="关闭观察笔记">×</button>' +
-      '<div class="specimen-art"><span class="plate-label">WORLD ARCHIVE / ' + uiEscape(item.id.toUpperCase()) + '</span>' + uiFishImage(item, "specimen-fish-art", item.name + "精细插画", { width: 920, height: 580 }) + '<span class="specimen-art-note">' + (got ? '✓ 已收录进世界大师图鉴' : '水彩图鉴预览 · 捕获后点亮纪录') + '</span></div>' +
-      '<div class="specimen-content"><div class="specimen-kicker">' + where + '<span class="fc-rank r-' + item.rarity + (item.boss ? ' boss-rank' : '') + '">' + (item.boss ? '👑 悬赏红鱼 BOSS' : RARITY[item.rarity].name) + '</span></div><h2 id="specimenTitle">' + uiEscape(item.name) + '</h2><p class="specimen-flavor">' + uiEscape(item.flavor) + '</p>' +
-      '<div class="specimen-stats"><div><span>' + (item.rarity === "T" ? '基础回收' : '参考体重') + '</span><b>' + (item.rarity === "T" ? item.recycle + ' 金币' : item.wMin + '–' + item.wMax + ' <small>kg</small>') + '</b></div><div><span>喜爱对口鱼饵</span><b>' + (fav ? fav.emoji + ' ' + uiEscape(fav.name) : '任意鱼饵') + '</b></div><div><span>捕获次数</span><b>' + (got ? rec.n + ' <small>次</small>' : '尚未发现') + '</b></div><div><span>个人最重纪录</span><b>' + (rec?.maxW ? rec.maxW + ' <small>kg</small>' : '—') + '</b></div></div>' +
-      (item.rarity === "T" ? "" : '<p class="specimen-ecology">'+uiEscape(FISH_DEPTH[item.water].name)+' · '+uiEscape(WEATHERS[item.weather].name)+' · '+uiEscape(fishMotionProfile(item).label)+'</p>') +
-      scaleHtml + '<p class="specimen-hint"><span aria-hidden="true">↗</span>' + uiEscape(hint) + '</p><div class="specimen-actions"><button class="outline-btn" type="button" id="specimenPrev" ' + (list.length < 2 ? 'disabled' : '') + '>← 上一页</button><span>' + (index + 1) + ' / ' + list.length + '</span><button class="outline-btn" type="button" id="specimenNext" ' + (list.length < 2 ? 'disabled' : '') + '>下一页 →</button></div></div>';
+    card.replaceChildren(
+      uiNode("button", { class: "specimen-close", type: "button", "aria-label": "关闭观察笔记" }, "×"),
+      uiNode("div", { class: "specimen-art" },
+        uiNode("span", { class: "plate-label" }, "WORLD ARCHIVE / " + item.id.toUpperCase()),
+        uiFishImage(item, "specimen-fish-art", item.name + "精细插画", { width: 920, height: 580 }),
+        uiNode("span", { class: "specimen-art-note" }, got ? "✓ 已收录进世界大师图鉴" : "水彩图鉴预览 · 捕获后点亮纪录")),
+      uiNode("div", { class: "specimen-content" },
+        uiNode("div", { class: "specimen-kicker" }, where,
+          uiNode("span", { class: "fc-rank r-" + item.rarity + (item.boss ? " boss-rank" : "") }, item.boss ? "👑 悬赏红鱼 BOSS" : RARITY[item.rarity].name)),
+        uiNode("h2", { id: "specimenTitle" }, item.name), uiNode("p", { class: "specimen-flavor" }, item.flavor),
+        uiNode("div", { class: "specimen-stats" },
+          uiNode("div", null, uiNode("span", null, item.rarity === "T" ? "基础回收" : "参考体重"),
+            uiNode("b", null, item.rarity === "T" ? item.recycle + " 金币" : [item.wMin + "–" + item.wMax + " ", uiNode("small", null, "kg")])),
+          uiNode("div", null, uiNode("span", null, "喜爱对口鱼饵"), uiNode("b", null, fav ? fav.emoji + " " + fav.name : "任意鱼饵")),
+          uiNode("div", null, uiNode("span", null, "捕获次数"), uiNode("b", null, got ? [rec.n + " ", uiNode("small", null, "次")] : "尚未发现")),
+          uiNode("div", null, uiNode("span", null, "个人最重纪录"), uiNode("b", null, rec?.maxW ? [rec.maxW + " ", uiNode("small", null, "kg")] : "—"))),
+        item.rarity === "T" ? null : uiNode("p", { class: "specimen-ecology" }, FISH_DEPTH[item.water].name + " · " + WEATHERS[item.weather].name + " · " + fishMotionProfile(item).label),
+        scale, uiNode("p", { class: "specimen-hint" }, uiNode("span", { "aria-hidden": "true" }, "↗"), hint),
+        uiNode("div", { class: "specimen-actions" },
+          uiNode("button", { class: "outline-btn", type: "button", id: "specimenPrev", disabled: list.length < 2 }, "← 上一页"),
+          uiNode("span", null, (index + 1) + " / " + list.length),
+          uiNode("button", { class: "outline-btn", type: "button", id: "specimenNext", disabled: list.length < 2 }, "下一页 →"))));
     uiApplyLayout(card);
     card.querySelector(".specimen-close").onclick = () => this.closeSpecimen();
     this.el("specimenPrev").onclick = () => this.openSpecimen(list[(index - 1 + list.length) % list.length].id);
@@ -843,30 +918,38 @@ const ui = {
   /* ---------- 钓具名铺 (鱼竿顺序晋升 + 对口鱼饵任意解锁与自由换挂) ---------- */
   renderShop(save) {
     const view = this.el("view-shop");
-    let html = '<div class="section-intro"><span class="eyebrow">WORLD TACKLE SHOP · 世界钓具名铺</span><h1>升级鱼竿，挑战更大的鱼。</h1><p>鱼竿提高每次搏鱼的耐力上限，鱼线增强抗拉能力。</p></div><div class="shop-columns"><section><h2 class="sec-title">01 <span>世界名竿 · 提升耐力上限</span></h2><div class="shoplist">';
-    RODS.forEach((r, i) => { html += this.shopRodRow(save, i, r); });
-    html += '</div></section><section><h2 class="sec-title">02 <span>世界鱼饵 · 按鱼种与水域挑选</span></h2><div class="shoplist">';
-    BAITS.forEach((b, i) => { html += this.shopBaitRow(save, i, b); });
-    html += '</div></section><section class="shop-line-section"><h2 class="sec-title">03 <span>钓线 · 强化抗拉与大鱼周旋能力</span></h2><div class="line-list">';
-    LINES.forEach((line, i) => { html += this.shopLineRow(save, i, line); });
-    html += '</div></section></div><p class="shop-note">不同水域栖息着不同鱼类；准备合适的钓竿和鱼线，再换上目标鱼偏爱的鱼饵。钓线强度会影响搏鱼时的断线风险。鱼饵买下后永久收入饵盒，也能在水边快捷切换。</p>';
-    view.innerHTML = html;
+    view.replaceChildren(
+      uiNode("div", { class: "section-intro" },
+        uiNode("span", { class: "eyebrow" }, "WORLD TACKLE SHOP · 世界钓具名铺"),
+        uiNode("h1", null, "升级鱼竿，挑战更大的鱼。"), uiNode("p", null, "鱼竿提高每次搏鱼的耐力上限，鱼线增强抗拉能力。")),
+      uiNode("div", { class: "shop-columns" },
+        uiNode("section", null, uiNode("h2", { class: "sec-title" }, "01 ", uiNode("span", null, "世界名竿 · 提升耐力上限")),
+          uiNode("div", { class: "shoplist" }, RODS.map((r, i) => this.shopRodRow(save, i, r)))),
+        uiNode("section", null, uiNode("h2", { class: "sec-title" }, "02 ", uiNode("span", null, "世界鱼饵 · 按鱼种与水域挑选")),
+          uiNode("div", { class: "shoplist" }, BAITS.map((b, i) => this.shopBaitRow(save, i, b)))),
+        uiNode("section", { class: "shop-line-section" }, uiNode("h2", { class: "sec-title" }, "03 ", uiNode("span", null, "钓线 · 强化抗拉与大鱼周旋能力")),
+          uiNode("div", { class: "line-list" }, LINES.map((line, i) => this.shopLineRow(save, i, line))))),
+      uiNode("p", { class: "shop-note" }, "不同水域栖息着不同鱼类；准备合适的钓竿和鱼线，再换上目标鱼偏爱的鱼饵。钓线强度会影响搏鱼时的断线风险。鱼饵买下后永久收入饵盒，也能在水边快捷切换。"));
     uiApplyLayout(view);
   },
 
   shopRodRow(save, idx, r) {
     let state, btn;
-    if (idx < save.rodLv) { state = "owned"; btn = '<span class="tag owned">已收藏</span>'; }
-    else if (idx === save.rodLv) { state = "equipped"; btn = '<span class="tag equipped">✔ 装备中</span>'; }
+    if (idx < save.rodLv) { state = "owned"; btn = uiNode("span", { class: "tag owned" }, "已收藏"); }
+    else if (idx === save.rodLv) { state = "equipped"; btn = uiNode("span", { class: "tag equipped" }, "✔ 装备中"); }
     else if (idx === save.rodLv + 1) {
       state = "buyable";
       const afford = save.coins >= r.price;
-      btn = '<button type="button" class="buy' + (afford ? "" : " no") + '" data-type="rod" data-idx="' + idx + '">' + r.price + " 🪙 升级</button>";
-    } else { state = "far"; btn = '<span class="tag far">🔒 需先升上一级</span>'; }
+      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "rod", "data-idx": idx }, r.price + " 🪙 升级");
+    } else { state = "far"; btn = uiNode("span", { class: "tag far" }, "🔒 需先升上一级"); }
     const eqSrc = typeof FishArt !== "undefined" && FishArt.equipmentImage ? FishArt.equipmentImage("rod", idx) : "";
-    const icon = eqSrc ? '<img class="equipment-img" src="' + uiEscape(eqSrc) + '" alt="' + uiEscape(r.name) + '" draggable="false">' : "";
-    return '<div class="shoprow tier-' + idx + (state === "equipped" ? " cur" : "") + '"><div class="equipment-art">' + icon + '</div>' +
-      '<div class="shopinfo"><div class="shop-title-row"><b>' + uiEscape(r.name) + '</b><span class="equip-tier">LV.' + (idx + 1) + '</span></div><div class="rod-endurance"><strong>耐力 ' + r.endurance + '</strong><small>' + (idx > save.rodLv ? '+' + (r.endurance - RODS[save.rodLv].endurance) + ' 耐力' : '每次搏鱼补满') + '</small></div><span>' + uiEscape(r.desc) + '</span></div>' + btn + '</div>';
+    const icon = eqSrc ? uiNode("img", { class: "equipment-img", src: eqSrc, alt: r.name, draggable: "false" }) : null;
+    return uiNode("div", { class: "shoprow tier-" + idx + (state === "equipped" ? " cur" : "") }, uiNode("div", { class: "equipment-art" }, icon),
+      uiNode("div", { class: "shopinfo" },
+        uiNode("div", { class: "shop-title-row" }, uiNode("b", null, r.name), uiNode("span", { class: "equip-tier" }, "LV." + (idx + 1))),
+        uiNode("div", { class: "rod-endurance" }, uiNode("strong", null, "耐力 " + r.endurance),
+          uiNode("small", null, idx > save.rodLv ? "+" + (r.endurance - RODS[save.rodLv].endurance) + " 耐力" : "每次搏鱼补满")),
+        uiNode("span", null, r.desc)), btn);
   },
 
   shopBaitRow(save, idx, b) {
@@ -874,32 +957,37 @@ const ui = {
     const cur = (save.curBait ?? save.baitLv ?? 0) === idx;
     let btn;
     if (owned && cur) {
-      btn = '<span class="tag equipped">✔ 挂钩中</span>';
+      btn = uiNode("span", { class: "tag equipped" }, "✔ 挂钩中");
     } else if (owned) {
-      btn = '<button type="button" class="buy equip-bait" data-type="bait" data-idx="' + idx + '">换上此饵</button>';
+      btn = uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "bait", "data-idx": idx }, "换上此饵");
     } else {
       const afford = save.coins >= b.price;
-      btn = '<button type="button" class="buy' + (afford ? "" : " no") + '" data-type="bait" data-idx="' + idx + '">' + b.price + ' 🪙 解锁</button>';
+      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "bait", "data-idx": idx }, b.price + " 🪙 解锁");
     }
     const eqSrc = typeof FishArt !== "undefined" && FishArt.equipmentImage ? FishArt.equipmentImage("bait", idx) : "";
-    const icon = eqSrc ? '<img class="equipment-img" src="' + uiEscape(eqSrc) + '" alt="' + uiEscape(b.name) + '" draggable="false">' : "";
-    return '<div class="shoprow tier-' + idx + (cur ? " cur" : "") + '"><div class="equipment-art">' + icon + '</div>' +
-      '<div class="shopinfo"><div class="shop-title-row"><b>' + b.emoji + ' ' + uiEscape(b.name) + '</b><span class="equip-tier">快捷键 ' + (idx + 1) + '</span></div><span>' + uiEscape(b.desc) + '</span></div>' + btn + '</div>';
+    const icon = eqSrc ? uiNode("img", { class: "equipment-img", src: eqSrc, alt: b.name, draggable: "false" }) : null;
+    return uiNode("div", { class: "shoprow tier-" + idx + (cur ? " cur" : "") }, uiNode("div", { class: "equipment-art" }, icon),
+      uiNode("div", { class: "shopinfo" }, uiNode("div", { class: "shop-title-row" },
+        uiNode("b", null, b.emoji + " " + b.name), uiNode("span", { class: "equip-tier" }, "快捷键 " + (idx + 1))),
+        uiNode("span", null, b.desc)), btn);
   },
 
   shopLineRow(save, idx, line) {
     const current = save.lineLv || 0;
     let btn, state;
-    if (idx < current) { state = "owned"; btn = '<span class="tag owned">已收藏</span>'; }
-    else if (idx === current) { state = "equipped"; btn = '<span class="tag equipped">✔ 使用中</span>'; }
+    if (idx < current) { state = "owned"; btn = uiNode("span", { class: "tag owned" }, "已收藏"); }
+    else if (idx === current) { state = "equipped"; btn = uiNode("span", { class: "tag equipped" }, "✔ 使用中"); }
     else if (idx === current + 1) {
       state = "buyable";
       const afford = save.coins >= line.price;
-      btn = '<button type="button" class="buy' + (afford ? "" : " no") + '" data-type="line" data-idx="' + idx + '">' + line.price + ' 🪙 升级</button>';
-    } else { state = "far"; btn = '<span class="tag far">🔒 需先升上一级</span>'; }
+      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "line", "data-idx": idx }, line.price + " 🪙 升级");
+    } else { state = "far"; btn = uiNode("span", { class: "tag far" }, "🔒 需先升上一级"); }
     const colors = ["#d8e8dc", "#91d8cf", "#e6c877", "#8bd5dc", "#efbb6f"];
-    return '<div class="shoprow line-row tier-' + idx + (state === "equipped" ? " cur" : "") + '"><div class="line-swatch" data-line-color="' + colors[idx] + '" aria-hidden="true"><i></i><i></i><i></i></div>' +
-      '<div class="shopinfo"><div class="shop-title-row"><b>' + uiEscape(line.name) + '</b><span class="equip-tier">强度 ' + line.breakRes.toFixed(2) + '×</span></div><span>' + uiEscape(line.desc) + '</span></div>' + btn + '</div>';
+    return uiNode("div", { class: "shoprow line-row tier-" + idx + (state === "equipped" ? " cur" : "") },
+      uiNode("div", { class: "line-swatch", "data-line-color": colors[idx], "aria-hidden": "true" }, uiNode("i"), uiNode("i"), uiNode("i")),
+      uiNode("div", { class: "shopinfo" }, uiNode("div", { class: "shop-title-row" },
+        uiNode("b", null, line.name), uiNode("span", { class: "equip-tier" }, "强度 " + line.breakRes.toFixed(2) + "×")),
+        uiNode("span", null, line.desc)), btn);
   },
 
   /* ---------- 大师手记与成就 ---------- */
@@ -912,36 +1000,39 @@ const ui = {
       const mw = save.fish[f.id]?.maxW || 0;
       if (mw > bestW) { bestW = mw; bestFish = f; }
     });
-    const bestHtml = bestFish
-      ? '<div class="journal-record-card"><div class="jr-art">' + uiFishImage(bestFish, "jr-fish-img", bestFish.name) + '</div><div class="jr-info"><span class="eyebrow">WORLD RECORD · 世界最大单尾纪录</span><strong>' + uiEscape(bestFish.name) + ' <em>' + bestW.toFixed(2) + ' kg</em></strong><p>“' + uiEscape(bestFish.flavor) + '”</p></div></div>'
-      : '';
-
-    let html = '<div class="section-intro"><span class="eyebrow">WORLD MASTER JOURNAL · 世界大师手记</span><h1>当前段位：「' + uiEscape(save.rankTitle || "见习钓手") + '」</h1><p>已点亮 ' + unlockedCount + ' / ' + ACHIEVEMENTS.length + ' 枚世界巡回纹章 · 已降伏 ' + bossCaughtCount(save) + ' / 7 条悬赏红鱼 BOSS。</p></div>';
-    html += bestHtml;
-    html += '<div class="stats-line"><span>📊 累计抛竿 <b>' + t.casts.toLocaleString() + "</b></span>" +
-      "<span>成功入护 <b>" + t.catches.toLocaleString() + "</b></span>" +
-      "<span>遗憾脱钩 <b>" + t.escapes.toLocaleString() + "</b></span>" +
-      "<span>最高连竿 <b>🔥 " + t.maxCombo + "</b></span>" +
-      "<span>深水远投 <b>" + t.deepCatches.toLocaleString() + "</b></span>" +
-      "<span>累计赏金 <b>🪙 " + t.coinsEarned.toLocaleString() + "</b></span></div>";
-    html += '<div class="achlist">';
-    ACHIEVEMENTS.forEach((a, i) => {
+    const best = bestFish ? uiNode("div", { class: "journal-record-card" },
+      uiNode("div", { class: "jr-art" }, uiFishImage(bestFish, "jr-fish-img", bestFish.name)),
+      uiNode("div", { class: "jr-info" }, uiNode("span", { class: "eyebrow" }, "WORLD RECORD · 世界最大单尾纪录"),
+        uiNode("strong", null, bestFish.name + " ", uiNode("em", null, bestW.toFixed(2) + " kg")), uiNode("p", null, "“" + bestFish.flavor + "”"))) : null;
+    const rows = ACHIEVEMENTS.map((a, i) => {
       const done = !!save.ach[a.id];
       const medalUri = typeof FishArt !== "undefined" && FishArt.achievementImage ? FishArt.achievementImage(a.id, done) : "";
       const seal = medalUri
-        ? '<span class="ach-medal' + (done ? ' done' : '') + '" aria-hidden="true"><img src="' + uiEscape(medalUri) + '" alt="" draggable="false"></span>'
-        : '<span class="ach-seal' + (done ? ' done' : '') + '" aria-hidden="true">' + String(i + 1).padStart(2, "0") + '</span>';
-      html += '<div class="achrow' + (done ? " done" : "") + '">' + seal +
-        '<div class="shopinfo"><div class="shop-title-row"><b>' + uiEscape(a.name) + '</b>' + (done ? '<span class="ach-stamp">已达成</span>' : '') + '</div><span>' + uiEscape(a.desc) + "</span>";
+        ? uiNode("span", { class: "ach-medal" + (done ? " done" : ""), "aria-hidden": "true" }, uiNode("img", { src: medalUri, alt: "", draggable: "false" }))
+        : uiNode("span", { class: "ach-seal" + (done ? " done" : ""), "aria-hidden": "true" }, String(i + 1).padStart(2, "0"));
+      let progress = null;
       if (!done && a.prog) {
         const pr = a.prog(save);
-        html += '<div class="ach-prog"><div class="ach-progbar"><div class="ach-fill" data-width-pct="' +
-          Math.round((pr[0] / pr[1]) * 100) + '%"></div></div><span class="ach-ptxt">' + pr[0] + " / " + pr[1] + "</span></div>";
+        progress = uiNode("div", { class: "ach-prog" },
+          uiNode("div", { class: "ach-progbar" }, uiNode("div", { class: "ach-fill", "data-width-pct": Math.round((pr[0] / pr[1]) * 100) })),
+          uiNode("span", { class: "ach-ptxt" }, pr[0] + " / " + pr[1]));
       }
-      html += "</div></div>";
+      return uiNode("div", { class: "achrow" + (done ? " done" : "") }, seal,
+        uiNode("div", { class: "shopinfo" }, uiNode("div", { class: "shop-title-row" },
+          uiNode("b", null, a.name), done ? uiNode("span", { class: "ach-stamp" }, "已达成") : null),
+          uiNode("span", null, a.desc), progress));
     });
-    html += "</div>";
-    view.innerHTML = html;
+    view.replaceChildren(
+      uiNode("div", { class: "section-intro" }, uiNode("span", { class: "eyebrow" }, "WORLD MASTER JOURNAL · 世界大师手记"),
+        uiNode("h1", null, "当前段位：「" + (save.rankTitle || "见习钓手") + "」"),
+        uiNode("p", null, "已点亮 " + unlockedCount + " / " + ACHIEVEMENTS.length + " 枚世界巡回纹章 · 已降伏 " + bossCaughtCount(save) + " / 7 条悬赏红鱼 BOSS。")),
+      ...(best ? [best] : []),
+      uiNode("div", { class: "stats-line" }, [
+        ["📊 累计抛竿 ", t.casts.toLocaleString()], ["成功入护 ", t.catches.toLocaleString()],
+        ["遗憾脱钩 ", t.escapes.toLocaleString()], ["最高连竿 ", "🔥 " + t.maxCombo],
+        ["深水远投 ", t.deepCatches.toLocaleString()], ["累计赏金 ", "🪙 " + t.coinsEarned.toLocaleString()],
+      ].map(([label, value]) => uiNode("span", null, label, uiNode("b", null, value)))),
+      uiNode("div", { class: "achlist" }, rows));
     uiApplyLayout(view);
   },
 

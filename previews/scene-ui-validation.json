@@ -1,0 +1,252 @@
+{
+  "checks": 68,
+  "errors": [],
+  "layouts": [
+    {
+      "scene": {
+        "x": 16,
+        "y": 56,
+        "width": 1408,
+        "height": 932,
+        "top": 56,
+        "right": 1424,
+        "bottom": 988,
+        "left": 16
+      },
+      "controls": [
+        {
+          "id": "actionBtn",
+          "inside": true
+        },
+        {
+          "id": "locationToggle",
+          "inside": true
+        },
+        {
+          "id": "baitToggle",
+          "inside": true
+        },
+        {
+          "id": "settingsToggle",
+          "inside": true
+        },
+        {
+          "id": "fullscreenBtn",
+          "inside": true
+        }
+      ],
+      "width": 1440,
+      "height": 1000,
+      "landscape": true,
+      "mobile": false,
+      "rotated": false,
+      "overflow": false,
+      "scroll": false
+    },
+    {
+      "scene": {
+        "x": 8,
+        "y": 8,
+        "width": 338,
+        "height": 828,
+        "top": 8,
+        "right": 346,
+        "bottom": 836,
+        "left": 8
+      },
+      "controls": [
+        {
+          "id": "actionBtn",
+          "inside": true
+        },
+        {
+          "id": "locationToggle",
+          "inside": true
+        },
+        {
+          "id": "baitToggle",
+          "inside": true
+        },
+        {
+          "id": "settingsToggle",
+          "inside": true
+        },
+        {
+          "id": "fullscreenBtn",
+          "inside": true
+        }
+      ],
+      "width": 390,
+      "height": 844,
+      "landscape": true,
+      "mobile": true,
+      "rotated": true,
+      "overflow": false,
+      "scroll": false
+    },
+    {
+      "scene": {
+        "x": 8,
+        "y": 8,
+        "width": 268,
+        "height": 552,
+        "top": 8,
+        "right": 276,
+        "bottom": 560,
+        "left": 8
+      },
+      "controls": [
+        {
+          "id": "actionBtn",
+          "inside": true
+        },
+        {
+          "id": "locationToggle",
+          "inside": true
+        },
+        {
+          "id": "baitToggle",
+          "inside": true
+        },
+        {
+          "id": "settingsToggle",
+          "inside": true
+        },
+        {
+          "id": "fullscreenBtn",
+          "inside": true
+        }
+      ],
+      "width": 320,
+      "height": 568,
+      "landscape": true,
+      "mobile": true,
+      "rotated": true,
+      "overflow": false,
+      "scroll": false
+    },
+    {
+      "scene": {
+        "x": 8,
+        "y": 8,
+        "width": 716,
+        "height": 1008,
+        "top": 8,
+        "right": 724,
+        "bottom": 1016,
+        "left": 8
+      },
+      "controls": [
+        {
+          "id": "actionBtn",
+          "inside": true
+        },
+        {
+          "id": "locationToggle",
+          "inside": true
+        },
+        {
+          "id": "baitToggle",
+          "inside": true
+        },
+        {
+          "id": "settingsToggle",
+          "inside": true
+        },
+        {
+          "id": "fullscreenBtn",
+          "inside": true
+        }
+      ],
+      "width": 768,
+      "height": 1024,
+      "landscape": true,
+      "mobile": true,
+      "rotated": true,
+      "overflow": false,
+      "scroll": false
+    },
+    {
+      "scene": {
+        "x": 16,
+        "y": 56,
+        "width": 1888,
+        "height": 1012,
+        "top": 56,
+        "right": 1904,
+        "bottom": 1068,
+        "left": 16
+      },
+      "controls": [
+        {
+          "id": "actionBtn",
+          "inside": true
+        },
+        {
+          "id": "locationToggle",
+          "inside": true
+        },
+        {
+          "id": "baitToggle",
+          "inside": true
+        },
+        {
+          "id": "settingsToggle",
+          "inside": true
+        },
+        {
+          "id": "fullscreenBtn",
+          "inside": true
+        }
+      ],
+      "width": 1920,
+      "height": 1080,
+      "landscape": true,
+      "mobile": false,
+      "rotated": false,
+      "overflow": false,
+      "scroll": false
+    },
+    {
+      "scene": {
+        "x": 8,
+        "y": 44,
+        "width": 828,
+        "height": 338,
+        "top": 44,
+        "right": 836,
+        "bottom": 382,
+        "left": 8
+      },
+      "controls": [
+        {
+          "id": "actionBtn",
+          "inside": true
+        },
+        {
+          "id": "locationToggle",
+          "inside": true
+        },
+        {
+          "id": "baitToggle",
+          "inside": true
+        },
+        {
+          "id": "settingsToggle",
+          "inside": true
+        },
+        {
+          "id": "fullscreenBtn",
+          "inside": true
+        }
+      ],
+      "width": 844,
+      "height": 390,
+      "landscape": true,
+      "mobile": true,
+      "rotated": false,
+      "overflow": false,
+      "scroll": false
+    }
+  ]
+}

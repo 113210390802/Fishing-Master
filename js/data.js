@@ -10,13 +10,22 @@ const RARITY = {
   SSR: { name: "传说", color: "#f5a623" },
 };
 
-/* 鱼竿(索引即等级) zone:收线绿区加宽(比例) waitCut:等待缩短 biteMs:咬钩窗口加成 breakRes:抗爆竿/防切线韧性 */
+/* 鱼竿(索引即等级)：endurance 为本竿可用耐力，reelForce 为每秒收线消耗的鱼力。 */
 const RODS = [
-  { name: "竹制溪流竿",       price: 0,     desc: "爷爷传授的入门手竿，轻巧柔韧，适合清流练手（抗爆韧性 1.0×）。",             zone: 0,    waitCut: 0,    biteMs: 0,   breakRes: 1.00 },
-  { name: "碳纤路亚竿",       price: 450,   desc: "高弹性交叉碳布！等待 −8%，窗口 +0.1s，绿弧 +3%，抗爆韧性 1.2×。",          zone: 0.03, waitCut: 0.08, biteMs: 100, breakRes: 1.18 },
-  { name: "亚马逊重型雷强竿", price: 1800,  desc: "专为雨林巨物打造！等待 −15%，窗口 +0.2s，绿弧 +6%，抗爆韧性 1.4×。",       zone: 0.06, waitCut: 0.15, biteMs: 200, breakRes: 1.38 },
-  { name: "远洋深海船钓竿",   price: 6500,  desc: "重型滚轮导环抗巨浪！等待 −22%，窗口 +0.3s，绿弧 +9%，抗爆韧性 1.6×。",     zone: 0.09, waitCut: 0.22, biteMs: 300, breakRes: 1.60 },
-  { name: "世界名人·龙宫神竿", price: 22000, desc: "挑战世界毕业神竿！等待 −28%，窗口 +0.4s，绿弧 +13%，抗爆韧性 1.9×。",     zone: 0.13, waitCut: 0.28, biteMs: 400, breakRes: 1.90 },
+  { name: "竹制溪流竿",       price: 0,     desc: "轻巧柔韧，适合溪流小鱼。", endurance: 100,  reelForce: 7,  waitCut: 0,    biteMs: 0,   breakRes: 1.00 },
+  { name: "碳纤路亚竿",       price: 450,   desc: "更省力的碳布竿身，适合中型鱼。等待 −8%，提竿窗口 +0.1s。", endurance: 200,  reelForce: 12, waitCut: 0.08, biteMs: 100, breakRes: 1.18 },
+  { name: "亚马逊重型雷强竿", price: 1800,  desc: "重型腰力支撑长时间搏鱼。等待 −15%，提竿窗口 +0.2s。", endurance: 420,  reelForce: 17, waitCut: 0.15, biteMs: 200, breakRes: 1.38 },
+  { name: "远洋深海船钓竿",   price: 6500,  desc: "强化支撑，挑战深水巨物。等待 −22%，提竿窗口 +0.3s。", endurance: 850,  reelForce: 22, waitCut: 0.22, biteMs: 300, breakRes: 1.60 },
+  { name: "世界名人·龙宫神竿", price: 22000, desc: "充足耐力应对终极大鱼。等待 −28%，提竿窗口 +0.4s。", endurance: 1600, reelForce: 27, waitCut: 0.28, biteMs: 400, breakRes: 1.90 },
+];
+
+/* 钓线：按顺序购买，提升抗拉能力；线色会显示在实际钓线上。 */
+const LINES = [
+  { name: "溪流尼龙线", price: 0, breakRes: 1.00, screenColor: "rgba(235,246,238,0.84)", desc: "柔软易抛的入门单丝线，适合溪流小鱼。" },
+  { name: "耐磨氟碳线", price: 260, breakRes: 1.08, screenColor: "rgba(164,226,220,0.92)", desc: "低反光耐磨，轻度提升抗拉强度。" },
+  { name: "多股 PE 编织线", price: 950, breakRes: 1.18, screenColor: "rgba(241,211,133,0.94)", desc: "细径高强度编织线，应对更有冲劲的鱼。" },
+  { name: "深海加强 PE", price: 3600, breakRes: 1.32, screenColor: "rgba(141,218,224,0.96)", desc: "强化编织结构，降低大鱼冲刺时的断线风险。" },
+  { name: "世界大师·幻彩线", price: 12500, breakRes: 1.48, screenColor: "rgba(247,198,119,0.98)", desc: "远投级高强 PE，强韧线体泛着暖金微光。" },
 ];
 
 /* 对口鱼饵(购买后永久解锁进饵盒，可在水边随时自由切换以针对不同洲的稀有红鱼!) */
@@ -98,15 +107,30 @@ const DEEP_RARE_MUL = 1.55;
 
 /* 双体力拔河对抗参数(按稀有度; BOSS 为各赛区招牌红鱼强化档) */
 const FIGHT = {
-  T:    { zoneH: 0.42, fishV: 0.25, dart: 0.55, dartMin: 0.35, fill: 0.95, drain: 0.18, start: 0.40, biteMs: 1500, feel: "⚓ 挂到远洋遗物了？" },
-  N:    { zoneH: 0.30, fishV: 0.50, dart: 0.40, dartMin: 0.22, fill: 0.62, drain: 0.46, start: 0.35, biteMs: 1300, feel: "🐟 稳住摇轮消耗鱼力" },
-  R:    { zoneH: 0.24, fishV: 0.60, dart: 0.35, dartMin: 0.16, fill: 0.48, drain: 0.58, start: 0.30, biteMs: 1150, feel: "🐟 力道不小，跟紧别松！" },
-  SR:   { zoneH: 0.19, fishV: 0.74, dart: 0.32, dartMin: 0.13, fill: 0.40, drain: 0.66, start: 0.27, biteMs: 1000, feel: "🔥 名鱼狂冲，满弓顶住！" },
-  SSR:  { zoneH: 0.15, fishV: 0.88, dart: 0.34, dartMin: 0.10, fill: 0.34, drain: 0.74, start: 0.25, biteMs: 900,  feel: "⚡ 传说巨物狂飙！！" },
-  BOSS: { zoneH: 0.14, fishV: 0.92, dart: 0.36, dartMin: 0.09, fill: 0.31, drain: 0.78, start: 0.24, biteMs: 880,  feel: "👑 悬赏红鱼 BOSS 觉醒！" },
+  T:    { strength: 18,  load: 0.10, fishV: 0.25, dart: 0.55, dartMin: 0.35, biteMs: 1500 },
+  N:    { strength: 26,  load: 0.20, fishV: 0.50, dart: 0.40, dartMin: 0.22, biteMs: 1300 },
+  R:    { strength: 42,  load: 0.28, fishV: 0.60, dart: 0.35, dartMin: 0.16, biteMs: 1150 },
+  SR:   { strength: 62,  load: 0.40, fishV: 0.74, dart: 0.32, dartMin: 0.13, biteMs: 1000 },
+  SSR:  { strength: 86,  load: 0.54, fishV: 0.88, dart: 0.34, dartMin: 0.10, biteMs: 900 },
+  BOSS: { strength: 110, load: 0.66, fishV: 0.92, dart: 0.36, dartMin: 0.09, biteMs: 880 },
 };
 
-/* 世界鱼类图鉴(48 种跨国名鱼，每赛区含 1 条原作招牌「悬赏红鱼 BOSS」) */
+// Gameplay motion profiles: species change the rhythm as well as the illustration.
+const FISH_MOTION = {
+  cruise: { label: "巡游摆尾", speed: 1, burst: 1, endurance: 1, interval: 1.5, tail: 0.045, swimRate: 5, depth: 0.12, leap: false },
+  dash: { label: "横向疾冲", speed: 1.30, burst: 1.35, endurance: 1.15, interval: 1.30, tail: 0.04, swimRate: 8, depth: 0.20, leap: false },
+  dive: { label: "沉底拉扯", speed: 0.76, burst: 1.22, endurance: 1.28, interval: 1.9, tail: 0.04, swimRate: 3.5, depth: 0.45, leap: false },
+  leap: { label: "跃水洗鳃", speed: 1.14, burst: 1.25, endurance: 1.06, interval: 1.65, tail: 0.065, swimRate: 6, depth: 0.08, leap: true },
+};
+function fishMotionProfile(item) {
+  const id = item?.id;
+  if (["trout", "sakura_king", "huchen", "dorado", "mahimahi", "marlin", "arowana"].includes(id)) return FISH_MOTION.leap;
+  if (["tuna", "gt", "barracuda", "pike", "piranha", "greatwhite"].includes(id)) return FISH_MOTION.dash;
+  if (["yellow", "redtail", "mekong_cat", "sturgeon", "coelacanth", "mola", "gar", "pirarucu"].includes(id)) return FISH_MOTION.dive;
+  return FISH_MOTION.cruise;
+}
+
+/* 世界鱼类图鉴(48 种跨国名鱼，每赛区含 1 条招牌「悬赏红鱼 BOSS」) */
 const FISHES = [
   // ---- 1. 日本·四万十川 (shimanto) ----
   { id: "minnow",      name: "溪哥白条",     emoji: "🐟", loc: "shimanto", rarity: "N",   prefBait: "worm",   wMin: 0.03, wMax: 0.25, base: 10,  flavor: "清流浅滩成群跃动，银鳞映着樱花影子。" },

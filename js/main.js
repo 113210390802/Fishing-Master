@@ -28,6 +28,7 @@
 
   function blockingUi() {
     if (!entered || !overlay.classList.contains("hidden")) return true;
+    if (ui._sceneMenu) return true;
     return [...document.querySelectorAll("[role='dialog'][aria-modal='true'], dialog[open], #modalMask, #specimenMask, #worldMask")]
       .some(visibleElement);
   }
@@ -43,42 +44,24 @@
     input = null;
     if (current.el?.hasPointerCapture?.(current.id)) current.el.releasePointerCapture(current.id);
     if (cancelled || !canFish()) cancelInput();
-    else if (!current.drag) onUp();
+    else onUp();
   }
 
   function aimAt(e) {
-    // 支持在 #fightTrack 上精确拖动，也支持手机/PC在 #sceneCanvas 画面上直接左右滑动溜鱼!
-    const box = track.getBoundingClientRect();
-    if (box.width > 0) {
-      setReelAim((e.clientX - box.left) / box.width);
-    } else {
-      const cBox = canvas.getBoundingClientRect();
-      if (cBox.width > 0) setReelAim((e.clientX - cBox.left) / cBox.width);
-    }
+    // 拖动仅调整竿向；收线效果不取决于拖动位置。
+    const target = input?.el === canvas ? canvas : track;
+    const element = target.clientWidth > 0 ? target : canvas;
+    setReelAim(GameViewport.aimAt(element, e));
   }
 
-  const modeButtons = [...document.querySelectorAll("[data-reel-mode]")];
-  const modeKey = "fishing-reel-mode";
-  try { if (localStorage.getItem(modeKey) === "classic") G.reelMode = "classic"; } catch (_) { /* use default */ }
-  function reflectMode() {
-    for (const button of modeButtons) button.setAttribute("aria-pressed", String(button.dataset.reelMode === G.reelMode));
-    track.setAttribute("aria-label", G.reelMode === "guided" ? "左右拖动绿框跟随鱼的位置" : "按住向右移，松开向左移");
-  }
-  for (const button of modeButtons) button.addEventListener("click", () => {
-    if (!entered || G.state !== STATE.IDLE) return;
-    G.reelMode = button.dataset.reelMode;
-    try { localStorage.setItem(modeKey, G.reelMode); } catch (_) { /* keep current mode */ }
-    reflectMode();
-    btn.focus({ preventScroll: true });
-  });
-  reflectMode();
-
+  // Ignore old guided/classic preferences: all players use stamina combat.
+  G.reelMode = "realistic";
   function syncPause() {
     const onFishView = fishView.classList.contains("active");
-    const modalBlocking = visibleElement(document.getElementById("worldMask")) || visibleElement(document.getElementById("specimenMask"));
+    const modalBlocking = !!ui._sceneMenu || visibleElement(document.getElementById("worldMask")) || visibleElement(document.getElementById("specimenMask"));
     const paused = !entered || !onFishView || modalBlocking || !focused || document.hidden;
     const changed = G.paused !== paused;
-    const fishing = [STATE.CAST, STATE.WAIT, STATE.BITE, STATE.REEL].includes(G.state);
+    const fishing = [STATE.CAST, STATE.WAIT, STATE.RETRIEVE, STATE.BITE, STATE.REEL].includes(G.state);
     if (paused) finishInput(true);
     setGamePaused(paused);
     AudioFX.ambience?.(S.curLoc, !paused && onFishView);
@@ -116,10 +99,13 @@
     el.addEventListener("pointerdown", (e) => {
       if (input || !e.isPrimary || e.button !== 0 || !canFish()) return;
       e.preventDefault();
-      const isDragReel = (el === track || el === canvas) && G.state === STATE.REEL && G.reel?.guided;
+      const isDragReel = (el === track || el === canvas) && G.state === STATE.REEL;
       input = { kind: "pointer", id: e.pointerId, el, drag: isDragReel };
       try { el.setPointerCapture?.(e.pointerId); } catch (_) { /* window 释放事件兜底 */ }
-      if (input.drag) aimAt(e);
+      if (input.drag) {
+        onDown();
+        aimAt(e);
+      }
       else onDown();
     });
     el.addEventListener("lostpointercapture", (e) => {
@@ -189,6 +175,7 @@
   function toggleMute() {
     AudioFX.setMuted(!AudioFX.muted);
     muteBtn.textContent = AudioFX.muted ? "🔇" : "🔊";
+    muteBtn.setAttribute("aria-pressed", String(!AudioFX.muted));
   }
   muteBtn.addEventListener("click", () => { AudioFX.unlock(); toggleMute(); });
 
@@ -200,6 +187,9 @@
         if (document.fullscreenElement) await document.exitFullscreen();
         else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen();
         else ui.toast("当前浏览器不支持全屏");
+        if (document.fullscreenElement && GameViewport.mobile && screen.orientation?.lock) {
+          try { await screen.orientation.lock("landscape"); } catch (_) { /* CSS landscape surface remains available. */ }
+        }
       } catch (_) {
         ui.toast("无法切换全屏");
       }
@@ -238,6 +228,7 @@
     }
     if (b.classList.contains("no")) { ui.toast("金币不足!"); return; }
     if (b.dataset.type === "rod") buyRod(idx);
+    else if (b.dataset.type === "line") buyLine(idx);
     else buyBait(idx);
   });
   document.querySelectorAll(".tab").forEach((t) => {
@@ -249,6 +240,7 @@
     });
   });
   document.addEventListener("tabchange", syncPause);
+  window.addEventListener("gameviewportchange", () => finishInput(true));
 
   window.addEventListener("blur", () => { focused = false; syncPause(); });
   window.addEventListener("focus", () => { focused = true; syncPause(); });

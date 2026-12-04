@@ -67,6 +67,69 @@ const FishArt = (() => {
     return im && im.complete && im.naturalWidth > 0 ? im : null;
   }
 
+  // Landmarks in each original, trimmed specimen image: [head direction, mouth x/y, tail x/y].
+  // Billfish/sharks attach at the mouth, behind the bill/rostrum; curled tails need their own points.
+  const specimenRig = {
+    minnow: [1,.98,.56,.13,.52], ayu: [-1,.045,.64,.89,.50],
+    puffer: [1,.95,.41,.10,.36], koi: [1,.96,.60,.14,.48],
+    giant: [1,.95,.38,.22,.91], sakura_king: [-1,.065,.61,.89,.45],
+    shrimp: [1,.67,.49,.09,.67], yellow: [1,.95,.60,.12,.48],
+    redtail: [-1,.065,.58,.88,.41], arowana: [-1,.055,.47,.89,.37],
+    huchen: [1,.96,.55,.12,.48], mekong_cat: [-1,.05,.61,.89,.44],
+    angelfish: [-1,.06,.53,.72,.49], piranha: [-1,.05,.63,.90,.46],
+    eleceel: [-1,.05,.43,.35,.88], softshell: [1,.95,.40,.025,.48],
+    gar: [1,.96,.45,.13,.43], dorado: [-1,.065,.62,.90,.43],
+    pirarucu: [-1,.055,.62,.91,.48], trout: [1,.96,.55,.12,.48],
+    perch: [-1,.05,.63,.88,.55], pike: [1,.96,.54,.14,.43],
+    princess_trout: [-1,.04,.61,.89,.52], sturgeon: [-1,.17,.62,.83,.43],
+    dinofish: [-1,.02,.61,.84,.53], sardine: [1,.97,.57,.12,.48],
+    parrotfish: [-1,.03,.54,.89,.49], mahimahi: [-1,.045,.62,.86,.51],
+    barracuda: [-1,.065,.57,.88,.47], tuna: [1,.95,.59,.15,.52],
+    seaturtle: [1,.96,.18,.06,.66], marlin: [-1,.25,.64,.88,.55],
+    greatwhite: [1,.91,.56,.14,.52], horsemack: [-1,.045,.60,.89,.49],
+    squid: [1,.65,.68,.02,.50], sawshark: [-1,.42,.63,.86,.55],
+    gt: [-1,.04,.68,.87,.55], mola: [1,.95,.50,.08,.51],
+    kraken: [1,.56,.55,.04,.05], megamouth: [-1,.05,.64,.86,.48],
+    coelacanth: [-1,.04,.61,.89,.52], jellyfish: [1,.29,.53,.95,.70],
+    hairtail: [1,.95,.31,.84,.96], lobster: [1,.67,.52,.08,.61],
+    oarfish: [-1,.08,.49,.66,.97], turtleking: [1,.95,.47,.035,.53],
+    goldfish_boss: [-1,.04,.64,.86,.53], fiendfish: [-1,.18,.67,.89,.57],
+  };
+
+  function geometry(item) {
+    const a = specimenRig[resolveId(item)] || [1,.90,.50,.10,.50];
+    return { head: a[0], mouth: {x:a[1],y:a[2]}, tail: {x:a[3],y:a[4]} };
+  }
+
+  function spriteSize(item, length) {
+    const im = spriteImgs.get(resolveId(item));
+    if (!im?.naturalWidth) return {dw:length,dh:length*.4};
+    const scale = Math.min(length*1.04/im.naturalWidth, length*.78/im.naturalHeight);
+    return {dw:im.naturalWidth*scale,dh:im.naturalHeight*scale};
+  }
+
+  function spriteFlip(item, options) {
+    return options.heading ? options.heading * geometry(item).head : (options.flip || options.facing === -1 ? -1 : 1);
+  }
+
+  function swimOffset(item, u, dh, phase, options) {
+    if (!options.swim || item.rarity === "T") return 0;
+    const slice = Math.max(0, Math.min(17, Math.floor(u*18)));
+    const tailDistance = geometry(item).head === 1 ? 1-slice/17 : slice/17;
+    return Math.sin(phase*2.6-tailDistance*4.2) * dh * (options.swimAmp ?? .075) * Math.pow(tailDistance,1.45);
+  }
+
+  // Same fit, slice deformation, reflection, squash and rotation as draw().
+  function attachmentPoint(item, x, y, length, phase = 0, options = {}, site = "mouth") {
+    const point = geometry(item)[site === "tail" ? "tail" : "mouth"];
+    const {dw,dh} = spriteSize(item,length);
+    const sliceOverlap = options.swim && item.rarity !== "T" ? (point.x*18 % 1)-.5 : 0;
+    const px = ((point.x-.5)*dw+sliceOverlap)*spriteFlip(item,options);
+    const py = ((point.y-.5)*dh+swimOffset(item,point.x,dh,phase,options))*(options.scaleY ?? 1);
+    const a = options.angle || 0, c = Math.cos(a), s = Math.sin(a);
+    return {x:x+px*c-py*s,y:y+px*s+py*c};
+  }
+
   function drawFallbackSilhouette(ctx, item, length) {
     const r = length * 0.42;
     ctx.save();
@@ -97,7 +160,7 @@ const FishArt = (() => {
     try {
       ctx.translate(x, y);
       if (options.angle) ctx.rotate(options.angle);
-      if (options.flip || options.facing === -1) ctx.scale(-1, 1);
+      ctx.scale(spriteFlip(item,options), options.scaleY ?? 1);
       if (Number.isFinite(options.alpha)) ctx.globalAlpha *= Math.max(0, Math.min(1, options.alpha));
 
       if (!im || !im.complete || !im.naturalWidth) {
@@ -114,7 +177,7 @@ const FishArt = (() => {
       const dh = ih * scale;
 
       // Subtle museum aura for BOSS (crimson-rainbow) / SSR / SR
-      if (!options.underwater && (item.boss || item.rarity === "SSR" || item.rarity === "SR")) {
+      if (!options.underwater && !options.natural && (item.boss || item.rarity === "SSR" || item.rarity === "SR")) {
         const g = ctx.createRadialGradient(0, 0, dw * 0.05, 0, 0, Math.max(dw, dh) * 0.66);
         if (item.boss) {
           g.addColorStop(0, "rgba(255, 108, 92, 0.42)");
@@ -134,14 +197,12 @@ const FishArt = (() => {
       }
 
       if (options.swim && item.rarity !== "T") {
-        // Multi-slice S-wave undulation: head stays steady on the right, tail sweeps smoothly on the left
-        const slices = 5;
+        // Keep the native head steady, whether the source illustration faces left or right.
+        const slices = 18;
         const sw = iw / slices;
         const dsw = dw / slices;
-        const amp = dh * (options.swimAmp || 0.075);
         for (let s = 0; s < slices; s++) {
-          const tailFactor = Math.pow(1 - s / (slices - 1), 1.45);
-          const wy = Math.sin(phase * 2.6 - s * 0.95) * amp * tailFactor;
+          const wy = swimOffset(item,(s+.5)/slices,dh,phase,options);
           ctx.drawImage(
             im,
             s * sw, 0, sw, ih,
@@ -177,7 +238,11 @@ const FishArt = (() => {
     const iw = im.naturalWidth, ih = im.naturalHeight;
     const sc = Math.min((W * 0.92) / iw, (H * 0.88) / ih);
     const dw = iw * sc, dh = ih * sc;
-    sctx.drawImage(im, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
+    sctx.save();
+    sctx.translate(W*.5,H*.5);
+    sctx.scale(geometry(item).head,1);
+    sctx.drawImage(im,-dw*.5,-dh*.5,dw,dh);
+    sctx.restore();
 
     sctx.globalCompositeOperation = "source-atop";
     if (tone === "boss") {
@@ -922,7 +987,7 @@ const FishArt = (() => {
   }
 
   return {
-    draw, drawShadow, shadowCanvas, image, equipmentImage, crestImage, locationThumb,
+    draw, attachmentPoint, geometry, drawShadow, shadowCanvas, image, equipmentImage, crestImage, locationThumb,
     achievementImage, renderCollectionPoster, getSceneImage, ready: () => readyPromise,
   };
 })();

@@ -76,6 +76,8 @@ vm.runInContext(String.raw`
   globalThis.__errs = [];
   FISHES.concat(JUNKS).forEach((it) => {
     G.state = "reel"; G.target = it; G.deep = true; G.weather = "sunny";
+    G.reel = makeReel(it.boss ? "BOSS" : it.rarity, 4, G.weather, "realistic", it);
+    G.reel.fishStamina = 0;
     winCatch();
     const p = globalThis.__r;
     if (!p || !p.gain || p.gain < 1) globalThis.__errs.push("bad gain: " + it.id + " -> " + (p && p.gain));
@@ -111,91 +113,107 @@ vm.runInContext(String.raw`
 const errs = vm.runInContext("globalThis.__errs", ctx);
 assert(errs.length === 0, "56 项世界图鉴结算、7 封爷爷信件与成就写入(" + JSON.stringify(errs.slice(0, 3)) + ")");
 
-/* ---- 3) 横向双体力拔河收线模拟(含 BOSS 档 300 场/档) ---- */
+/* ---- 3) Deterministic stamina combat and equipment progression ---- */
 vm.runInContext(String.raw`
-  function simulate(rarity, policy, n, mode = "classic") {
-    let wins = 0;
-    for (let i = 0; i < n; i++) {
-      const R = makeReel(rarity, mode === "classic" ? 4 : 0, "sunny", mode);
-      let t = 0, held = false, flipT = 0;
-      const dt = 1 / 60;
-      const observations = Array(15).fill(R.fishX);
-      while (t < 90) {
-        t += dt;
-        if (policy === "tracker") held = R.fishX > R.zoneX + R.zoneW / 2;
-        else if (policy === "delayed-drag") { observations.push(R.fishX); R.dragX = observations.shift(); }
-        else { flipT += dt; if (flipT > 0.25) { flipT = 0; held = Math.random() < 0.5; } }
-        reelStep(R, dt, held);
-        if (R.fishStamina <= 0) { wins++; break; }
-        if (R.humanStamina <= 0) break;
-      }
-    }
-    return wins / n;
+  function seeded(seed, run) {
+    const original = Math.random;
+    Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    try { return run(); } finally { Math.random = original; }
   }
-  globalThis.__sim = simulate;
-`, ctx);
-const sim = vm.runInContext("globalThis.__sim", ctx);
-const rates = {};
-["T", "N", "R", "SR", "SSR", "BOSS"].forEach((r) => {
-  rates[r] = { tracker: sim(r, "tracker", 300), random: sim(r, "random", 300) };
-  console.log("胜率", r, "追踪策略:", rates[r].tracker.toFixed(2), " 乱按策略:", rates[r].random.toFixed(2));
-});
-assert(rates.T.tracker > 0.9 && rates.N.tracker > 0.9, "遗物/普通鱼:好操作应轻松拿下");
-assert(rates.R.tracker > 0.75 && rates.SR.tracker > 0.6, "稀有/史诗:好操作应有高胜率");
-assert(rates.SSR.tracker > 0.35 && rates.BOSS.tracker > 0.35, "传说与红鱼BOSS:熟练追踪应可战胜");
-assert(rates.BOSS.random < 0.05, "红鱼BOSS:乱按基本不可能侥幸过关");
-
-assert(sim("N", "delayed-drag", 120, "guided") > 0.95, "轻松模式：初始竿 250ms 延迟横向拖动能稳定收普通鱼");
-assert(sim("BOSS", "delayed-drag", 120, "guided") > 0.75, "轻松模式：触屏/鼠标拖动可挑战红鱼BOSS");
-
-assert(vm.runInContext(String.raw`
-  (() => {
-    const R = makeReel("BOSS", 0, "storm", "guided");
-    R.fishX = R.fishTarget = 0.85;
-    R.dartT = 10;
-    R.dragX = 0;
-    R.zoneX = 0;
-    const startFish = R.fishStamina, startHuman = R.humanStamina;
-    for (let i = 0; i < 30; i++) reelStep(R, 1 / 60, false);
-    if (R.humanStamina !== startHuman || R.fishStamina !== startFish) return false;
-    for (let i = 0; i < 30; i++) reelStep(R, 1 / 60, false);
-    const afterLossHuman = R.humanStamina;
-    if (afterLossHuman >= startHuman) return false;
-    R.dragX = R.fishX;
-    for (let i = 0; i < 30; i++) reelStep(R, 1 / 60, false);
-    return R.outside === 0 && R.fishStamina < startFish && R.humanStamina > afterLossHuman;
-  })()
-`, ctx), "短暂跟丢不扣人力气，持续失位扣人力气，追回后消耗鱼力气并稳住人力气");
-
-/* ---- 3.5) 竿线张力超载拉爆鱼竿/切线机制 & 鱼竿抗爆韧性回归验证 ---- */
-assert(vm.runInContext(String.raw`
-  (() => {
-    // 失位硬扛 BOSS 会导致张力飙升到 1.0 并直接拉爆鱼竿或切线
-    let rodSnaps = 0, lineSnaps = 0;
-    for (let k = 0; k < 40; k++) {
-      const R = makeReel("BOSS", 0, "storm", "guided");
-      R.fishX = R.fishTarget = 0.92;
-      R.dartT = 20;
-      R.dragX = 0.05;
-      R.zoneX = 0.0;
-      R.humanStamina = 5.0; // 确保测试的是张力爆表而非体力归零
-      for (let i = 0; i < 600 && !R.snapped; i++) {
-        R.fishX = R.fishTarget = 0.92;
-        reelStep(R, 1 / 60, false);
-      }
-      if (R.snapped === "rod_snap") rodSnaps++;
-      else if (R.snapped === "line_snap") lineSnaps++;
+  function encounter(id, rod, weather = "sunny", mode = "realistic", weight) {
+    const item = FISHES.find(f => f.id === id) || JUNKS.find(f => f.id === id);
+    const R = makeReel(item.boss ? "BOSS" : item.rarity, rod, weather, mode, item);
+    if (weight !== undefined) {
+      R.weight = weight;
+      R.fishMaxStamina = fishStrength(R.rarity, weight, R.profile);
     }
-    // 高阶鱼竿(breakRes=1.90) 在同等失位下张力增速应显著低于初始竹竿(breakRes=1.00)
-    const rLow = makeReel("SSR", 0, "sunny", "guided");
-    const rHigh = makeReel("SSR", 4, "sunny", "guided");
-    [rLow, rHigh].forEach((R) => {
-      R.fishX = R.fishTarget = 0.9; R.dartT = 20; R.dragX = 0.05; R.zoneX = 0;
-      for (let i = 0; i < 90; i++) { R.fishX = R.fishTarget = 0.9; reelStep(R, 1 / 60, false); }
+    return R;
+  }
+  function battle(id, rod, options = {}) {
+    return seeded(options.seed || 42, () => {
+      S.lineLv = options.line || 0;
+      const R = encounter(id, rod, options.weather, options.mode, options.weight);
+      let held = true, frames = 0;
+      for (; frames < 18000 && !reelOutcome(R); frames++) {
+        if (options.alwaysHold) held = true;
+        else if (options.neverHold) held = false;
+        else if (R.tension > .72) held = false;
+        else if (R.tension < .25) held = true;
+        R.dragX = options.aim === undefined ? null : options.aim;
+        reelStep(R, 1 / 60, held);
+      }
+      return { outcome: reelOutcome(R), fish: R.fishStamina, human: R.humanStamina,
+        capacity: R.humanMaxStamina, strength: R.fishMaxStamina, tension: R.tension, seconds: frames / 60 };
     });
-    return rodSnaps > 0 && lineSnaps > 0 && (rodSnaps + lineSnaps) === 40 && rHigh.tension < rLow.tension - 0.12;
+  }
+  globalThis.__battle = battle;
+`, ctx);
+const battle = vm.runInContext("globalThis.__battle", ctx);
+const small = battle("ayu", 0);
+assert(small.outcome === "catch" && small.seconds < 12, "入门鱼竿以收放操作稳定钓获小鱼");
+const weak = battle("mekong_cat", 0, { weight: 150, line: 4 });
+const strong = battle("mekong_cat", 3, { weight: 150, line: 4 });
+console.log("同一条 150kg 湄公巨鲶:", JSON.stringify({ weak, strong }));
+assert(weak.strength > weak.capacity && weak.outcome === "stamina", "大鱼力气超过入门耐力，即使满级鱼线也会因耐力耗尽跑鱼");
+assert(strong.outcome === "catch" && strong.capacity > weak.capacity, "升级鱼竿提高真实耐力预算，可钓获同一条大鱼");
+const aimedLeft = battle("tuna", 2, { aim: 0, weight: 40 });
+const aimedRight = battle("tuna", 2, { aim: 1, weight: 40 });
+const noAim = battle("tuna", 2, { weight: 40 });
+assert(JSON.stringify(aimedLeft) === JSON.stringify(aimedRight) && JSON.stringify(aimedLeft) === JSON.stringify(noAim),
+  "鱼在任意方向、瞄准相反两端或不拖动，消耗和钓获结果完全一致");
+assert(["guided", "classic"].every(mode => JSON.stringify(battle("tuna", 2, { mode, weight: 40 })) === JSON.stringify(noAim)),
+  "所有旧模式调用均使用耐力玩法，无隐藏绿区判定");
+const waiting = battle("ayu", 0, { neverHold: true });
+assert(waiting.outcome === "stamina" && waiting.fish === 1, "持续松手不会自动钓获或恢复耐力，不能靠挂机磨掉大鱼");
+const overpull = battle("greatwhite", 0, { alwaysHold: true, weight: 500 });
+assert(["rod_snap", "line_snap"].includes(overpull.outcome), "持续硬拉导致张力过载，必须松手泄力");
+assert(vm.runInContext(String.raw`
+  (() => {
+    S = defaultSave();
+    for (const f of FISHES) {
+      const r = f.boss ? "BOSS" : f.rarity, p = fishMotionProfile(f);
+      if (fishStrength(r,f.wMax,p) <= fishStrength(r,f.wMin,p)) return false;
+    }
+    const failures = [];
+    for (const f of FISHES) {
+      for (const weather of ["sunny","storm","fog"]) {
+        const result = battle(f.id, 4, {weight: +(f.wMax*1.5).toFixed(2), weather, line:4});
+        if (result.outcome !== "catch") failures.push(f.id+"@"+weather);
+      }
+    }
+    globalThis.__balanceFailures = failures;
+    return failures.length === 0;
   })()
-`, ctx), "张力超载可触发拉爆鱼竿(rod_snap)与切线(line_snap)，且高阶鱼竿抗爆韧性显著降低张力增速");
+`, ctx), "48 种鱼的重量越大力气越高；满级装备能应对所有鱼种的最大体型与恶劣天气");
+assert(vm.runInContext(String.raw`
+  (() => {
+    const R=encounter("ayu",0);
+    if(reelOutcome(R))return false;
+    R.fishStamina=.001;
+    if(reelOutcome(R))return false;
+    R.fishStamina=0;
+    if(reelOutcome(R)!=="catch")return false;
+    R.humanStamina=0;
+    if(reelOutcome(R)!=="stamina")return false;
+    R.snapped="line_snap";
+    return reelOutcome(R)==="line_snap";
+  })()
+`, ctx), "鱼力只有归零才可钓获，同帧断线或人物力竭优先失败");
+assert(vm.runInContext(String.raw`
+  (() => {
+    S=defaultSave();G.state=STATE.REEL;G.target=FISHES.find(f=>f.id==="tuna");
+    G.reel=makeReel("SR",2,"fog","realistic",G.target);G.pendingResult=null;
+    const {weight,isHuge}=G.reel;
+    winCatch();
+    if(G.state!==STATE.REEL||S.totals.catches!==0)return false;
+    G.reel.fishStamina=0;
+    winCatch();
+    const p=G.pendingResult;
+    if(!p||p.w!==weight||p.isHuge!==isHuge||S.fish.tuna.maxW!==weight)return false;
+    gameConfirmResult(p);
+    return true;
+  })()
+`, ctx), "鱼力未耗尽不能提前结算，战斗体型与最终重量、巨型标记、纪录一致");
 
 /* ---- 4) 旧存档平滑迁移至《挑战世界篇》 ---- */
 vm.runInContext(String.raw`
@@ -210,6 +228,71 @@ vm.runInContext(String.raw`
 `, ctx);
 assert(vm.runInContext("globalThis.__migrated", ctx), "旧版存档可无损迁移至世界巡回钓场与饵盒");
 assert(vm.runInContext("globalThis.__fresh", ctx), "全新存档默认从日本·四万十川启程");
+
+/* ---- 5) Coin tackle purchases and the hold/release fishing mode ---- */
+assert(vm.runInContext(String.raw`
+  (() => {
+    S = defaultSave(); G.state = STATE.IDLE;
+    if (normalizeSave({lineLv: 2.9}).lineLv !== 2 || normalizeSave({lineLv: -4}).lineLv !== 0 || normalizeSave({}).lineLv !== 0) return false;
+    S.coins = LINES[1].price - 1; buyLine(1);
+    if (S.lineLv !== 0 || S.coins !== LINES[1].price - 1) return false;
+    S.coins = 20000; const before = S.coins;
+    buyLine(2); buyLine(-1); buyLine(1.5);
+    if (S.coins !== before || S.lineLv !== 0) return false;
+    buyLine(1); buyLine(1);
+    if (S.lineLv !== 1 || S.coins !== before - LINES[1].price || loadSave().lineLv !== 1) return false;
+    const beforeRod = S.coins;
+    buyRod(2); buyRod(1.5); buyRod(-1);
+    if (S.coins !== beforeRod || S.rodLv !== 0) return false;
+    buyRod(1); buyRod(1);
+    if (S.rodLv !== 1 || loadSave().rodLv !== 1 || S.coins !== beforeRod - RODS[1].price) return false;
+    if (makeReel('N', S.rodLv, 'sunny').humanMaxStamina !== RODS[1].endurance) return false;
+    if (normalizeSave({rodLv:2.9}).rodLv !== 2 || normalizeSave({rodLv:NaN}).rodLv !== 0) return false;
+    if (normalizeSave({rodLv:999}).rodLv !== 4 || normalizeSave({rodLv:-2}).rodLv !== 0) return false;
+    G.state = STATE.REEL; const lockedCoins = S.coins;
+    buyLine(2); buyRod(1); buyBait(1);
+    if (S.coins !== lockedCoins || S.lineLv !== 1 || S.rodLv !== 1 || S.ownedBaits[1]) return false;
+    G.state = STATE.IDLE; S = defaultSave(); return true;
+  })()
+`, ctx), "鱼线金币购买、防重复扣款、非法等级、存档迁移与搏鱼期间装备锁定");
+
+assert(vm.runInContext(String.raw`
+  (() => {
+    const item = FISHES.find(f => f.id === 'tuna');
+    const R = makeReel('SR',0,'sunny','realistic',item);
+    R.dartT = 30; R.fishX = R.fishTarget = .5; R.dragX = .5;
+    R.fishStamina = .6; R.tension = .78;
+    for(let i=0;i<60;i++) reelStep(R,1/60,false);
+    if(R.tension > .2 || R.fishStamina < .6 || R.winding) return false;
+    const beforeFish = R.fishStamina, beforeTension=R.tension;
+    for(let i=0;i<60;i++) reelStep(R,1/60,true);
+    if(R.fishStamina >= beforeFish || R.tension <= beforeTension || !R.winding) return false;
+    G.state=STATE.REEL;G.reel=R;G.held=true;setReelAim(.4);
+    if(!G.held || R.dragX!==.4)return false;
+    onUp(); if(G.held)return false;
+    S.lineLv=0;const weak=makeReel('SR',0,'sunny','realistic',item);
+    S.lineLv=4;const strong=makeReel('SR',0,'sunny','realistic',item);
+    for(const fight of [weak,strong]){fight.dartT=30;fight.fishX=fight.fishTarget=.5;fight.dragX=.5;for(let i=0;i<60;i++)reelStep(fight,1/60,true);}
+    S=defaultSave();G.state=STATE.IDLE;
+    return strong.tension < weak.tension && fishMotionProfile(item).label !== fishMotionProfile(FISHES.find(f=>f.id==='mekong_cat')).label;
+  })()
+`, ctx), "拟真模式按住收线、松手降张力、拖动不中断收线、鱼线升级与鱼种动作差异");
+
+assert(vm.runInContext(String.raw`
+  (() => {
+    for(const rarity of ['N','SR','BOSS']){
+      const R=makeReel(rarity,3,'sunny','realistic');let held=true;
+      for(let i=0;i<7200 && R.fishStamina>0 && !R.snapped && R.humanStamina>0;i++){
+        if(R.tension>.72)held=false;else if(R.tension<.25)held=true;
+        R.dragX=R.fishX;reelStep(R,1/60,held);
+      }
+      if(R.fishStamina>0 || R.snapped || R.humanStamina<=0)return false;
+    }
+    const R=makeReel('BOSS',0,'storm','realistic');
+    for(let i=0;i<1800 && !R.snapped;i++){R.dragX=R.fishX;reelStep(R,1/60,true);}
+    return !!R.snapped;
+  })()
+`,ctx), "拟真收放节奏可钓起普通鱼至 BOSS；持续硬拉会断竿或断线");
 
 if (failed) process.exit(1);
 console.log("SMOKE TEST PASS ✓");

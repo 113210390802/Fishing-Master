@@ -20,16 +20,12 @@ const ui = {
   _resultTimer: null, _weightRaf: null, _resultToken: 0,
 
   init(save) {
-    this._pendingUnlock = null;
-    this._unlockT = null;
     this.refreshTop(save);
     this.renderLocbar(save);
     this.renderBaitBar(save);
     this.refreshLetterBadge(save);
     this.setBtn("🎣 按住抛竿");
-    this.setTip(save.totals.casts === 0
-      ? "选好对口鱼饵，按住「抛竿」蓄力 ≥72% 远投深水区挑战红鱼！"
-      : "今日世界各海域鱼情正旺，抛一竿试试！");
+    this.setTip("按住抛竿，松手抛出");
     this.showWeather("sunny");
     this._bookFilters = { query: "", habitat: "all", rank: "all", owned: "all" };
 
@@ -45,9 +41,12 @@ const ui = {
       trio.map((f, idx) => '<span class="triptych-item item-' + idx + '">' + uiFishImage(f, "title-fish-art", f.name + "插画") + '</span>').join("") +
       '</div>';
 
-    this.el("collectionBtn").addEventListener("click", () => {
-      if (G.state === STATE.RESULT || !this.el("titleOverlay").classList.contains("gone")) return;
-      this.switchTab("book");
+    document.querySelectorAll("[data-scene-menu]").forEach(button => {
+      button.addEventListener("click", () => this.toggleSceneMenu(button.dataset.sceneMenu));
+    });
+    this.el("sceneMenuDismiss").addEventListener("click", () => this.closeSceneMenu());
+    document.querySelectorAll("[data-close-scene-menu]").forEach(button => {
+      button.addEventListener("click", () => this.closeSceneMenu());
     });
     this.el("openWorldMapBtn")?.addEventListener("click", () => {
       if (G.state === STATE.RESULT || !this.el("titleOverlay").classList.contains("gone")) return;
@@ -61,6 +60,16 @@ const ui = {
     this.el("worldMask")?.addEventListener("click", (e) => { if (e.target.id === "worldMask") this.closeWorldModal(); });
 
     document.addEventListener("keydown", (e) => {
+      if (this._sceneMenu) {
+        if (e.code === "Escape") { e.preventDefault(); this.closeSceneMenu(); return; }
+        if (e.code === "Tab") {
+          const controls = [...this.el(this._sceneMenu + "Menu").querySelectorAll("button:not(:disabled), select:not(:disabled)")];
+          const first = controls[0], last = controls[controls.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+        }
+        return;
+      }
       if (!this.el("modalMask").classList.contains("hidden") && e.code === "Tab") {
         e.preventDefault(); this.el("resultOk")?.focus(); return;
       }
@@ -83,25 +92,45 @@ const ui = {
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
       }
     });
-    document.addEventListener("click", (e) => { if (e.target.closest("[data-reel-mode]")) this.refreshControlHints(); });
 
     if (save.totals.casts > 0) {
-      this.el("titleStart").textContent = "🎣 继续世界远征";
+      this.el("titleStart").textContent = "继续垂钓";
       this.el("titleSaveInfo").textContent =
-        "存档进度：称号「" + (save.rankTitle || "见习钓手") + "」· 已抛竿 " + save.totals.casts + " 次 · 世界图鉴 " + bookCount(save) + "/" + (FISHES.length + JUNKS.length);
+        "已抛竿 " + save.totals.casts + " 次 · 图鉴 " + bookCount(save) + "/" + (FISHES.length + JUNKS.length);
     }
   },
 
   /* ---------- HUD ---------- */
   refreshTop(save) {
-    const rod = RODS[save.rodLv] || RODS[0];
-    const bait = BAITS[save.curBait ?? save.baitLv] || BAITS[0];
-    this.el("gearText").textContent = rod.name + " · " + bait.emoji + bait.name;
-    const rankNav = this.el("rankBadgeNav");
-    if (rankNav) rankNav.textContent = "🎖️ 称号 · " + (save.rankTitle || "见习钓手");
     this.setCoins(save.coins);
-    const count = this.el("collectionCount");
-    if (count) count.textContent = bookCount(save) + " / " + (FISHES.length + JUNKS.length);
+    this.el("coinText").parentElement.title = save.coins.toLocaleString() + " 金币 · " + (save.rankTitle || "见习钓手");
+  },
+
+  toggleSceneMenu(name) {
+    if (G.state === STATE.RESULT) return;
+    if (this._sceneMenu === name) { this.closeSceneMenu(); return; }
+    this.closeSceneMenu(false);
+    const panel = this.el(name + "Menu"), trigger = document.querySelector('[data-scene-menu="' + name + '"]');
+    if (!panel || !trigger) return;
+    this._sceneMenu = name;
+    this._sceneMenuTrigger = trigger;
+    panel.classList.remove("hidden");
+    trigger.setAttribute("aria-expanded", "true");
+    this.el("sceneMenuDismiss").classList.remove("hidden");
+    this.el("sceneWrap").classList.add("menu-open");
+    document.dispatchEvent(new CustomEvent("tabchange"));
+    panel.querySelector("button:not(:disabled), select:not(:disabled)")?.focus({ preventScroll: true });
+  },
+
+  closeSceneMenu(restoreFocus = true) {
+    if (!this._sceneMenu) return;
+    this.el(this._sceneMenu + "Menu")?.classList.add("hidden");
+    this._sceneMenuTrigger?.setAttribute("aria-expanded", "false");
+    this.el("sceneMenuDismiss").classList.add("hidden");
+    this.el("sceneWrap").classList.remove("menu-open");
+    this._sceneMenu = null;
+    document.dispatchEvent(new CustomEvent("tabchange"));
+    if (restoreFocus) this._sceneMenuTrigger?.focus({ preventScroll: true });
   },
 
   setCoins(target) {
@@ -122,7 +151,7 @@ const ui = {
   setBtn(text, opts) {
     opts = opts || {};
     const b = this.el("actionBtn");
-    b.textContent = String(text).replace(/^[🎣⚡]+\s*/u, "").replace(/!!/g, " !");
+    b.title = String(text).replace(/^[🎣⚡]+\s*/u, "").replace(/!!/g, " !");
     b.disabled = !!opts.disabled;
     b.classList.toggle("primary", !!opts.primary);
     document.querySelectorAll("[data-reel-mode]").forEach((button) => { button.disabled = G.state !== STATE.IDLE; });
@@ -130,32 +159,24 @@ const ui = {
   },
 
   refreshControlHints() {
-    const state = G.state, guided = G.reelMode !== "classic";
+    const state = G.state;
     const notes = {
-      idle: ["世界巡回从这一竿开始", "选好对口鱼饵，按住蓄力抛出", "蓄力 ≥72% 进入金色深水区，更容易遭遇各洲悬赏红鱼 BOSS。"],
-      charge: ["感受钓竿的弹性", "在 ≥72% 金色深水区松手", "力度越大抛得越远；红鱼 BOSS 与远洋巨物多潜伏于深水区。"],
-      cast: ["钓线划破海风", "拟饵与浮漂正向目标点落水", "留意水下靠近的鱼影——未收录名鱼泛金光，红鱼 BOSS 泛赤红光芒！"],
-      wait: ["静心观察水影与漂相", "轻点试探先稳住，等黑漂再提竿", "等到醒目的 ! 与咬钩倒计时出现，立即按下按钮或触屏提竿！"],
-      bite: ["大物咬钩", "就是现在，立即提竿 !", "点击按钮、触屏水面或按下 Space 空格键刺鱼！"],
-      reel: [
-        guided ? "轻松拖动 · 手摇溜鱼" : "经典控竿 · 横向溜鱼",
-        guided ? "左右滑动绿框或水面，锁住挣扎的鱼" : "按住向右拉，松手向左放",
-        guided ? "锁住鱼即可摇轮耗空 🐟 力气上岸；失位会消耗人的力气（PC 支持鼠标拖动、A/D、←/→、空格；手机支持直接左右滑动）。" : "节奏点按把鱼锁在绿框内，耗空 🐟 力气即上岸，注意别让人的力气归零！",
-      ],
-      result: ["世界图鉴新添一笔", "将跨国奇遇收入大师手记", "确认后可继续挑战或查看爷爷的悬赏信件。"],
+      idle: ["抛竿", "按住蓄力"], charge: ["松手抛出", "金色区远投"],
+      cast: ["抛竿中", "等待落水"], wait: ["收竿", "等待咬钩"],
+      retrieve: ["收线中", "正在收回鱼饵"],
+      bite: ["提竿！", "现在按下"],
+      reel: ["收线", "按住收 · 松手放"],
+      result: ["渔获", "正在上岸"],
     };
     const note = notes[state] || notes.idle;
-    ["castEyebrow", "castTitle", "castDescription"].forEach((id, i) => { const el = this.el(id); if (el) el.textContent = note[i]; });
+    this.el("actionLabel").textContent = note[0];
+    this.el("actionHint").textContent = note[1];
+    this.el("actionBtn").setAttribute("aria-label", note.join("，"));
     const wrap = this.el("sceneWrap");
     if (wrap) wrap.dataset.phase = state;
-    const step = state === "charge" || state === "idle" || state === "cast" ? "cast" : state === "result" ? "reel" : state;
-    document.querySelectorAll("[data-step]").forEach((el) => el.classList.toggle("current", el.dataset.step === step));
-    const hint = this.el("controlHint");
-    if (hint) {
-      hint.innerHTML = state === "reel"
-        ? (guided ? "触屏/鼠标左右拖动 <span>或</span> <kbd>←</kbd><kbd>→</kbd> / <kbd>Space</kbd>" : "按住向右 · 松开向左 <span>或</span> <kbd>←</kbd><kbd>→</kbd> / <kbd>Space</kbd>")
-        : "触屏 / 鼠标按住 <span>或</span> <kbd>Space</kbd> · 换饵 <kbd>1</kbd>-<kbd>5</kbd>";
-    }
+    document.querySelectorAll("[data-scene-menu]").forEach(button => { button.disabled = state === "result"; });
+    document.querySelectorAll("#baitBar button").forEach(button => { button.disabled = state !== "idle"; });
+    this.el("baitMenuNote").textContent = state === "idle" ? "选择鱼饵，未拥有的可用金币购买。" : "本竿结束后可更换鱼饵。";
     if (state !== "bite") { this.el("biteCountdown")?.classList.add("hidden"); if (this._biteRaf) cancelAnimationFrame(this._biteRaf); }
   },
 
@@ -186,6 +207,9 @@ const ui = {
     const t = this.el("statusTip");
     t.textContent = text;
     t.classList.toggle("warn", !!warn);
+    t.classList.toggle("tip-hidden", !text);
+    clearTimeout(this._tipTimer);
+    if (text) this._tipTimer = setTimeout(() => t.classList.add("tip-hidden"), warn ? 4200 : 2600);
   },
 
   showWeather(w) {
@@ -228,116 +252,54 @@ const ui = {
     wrap.classList.toggle("deep", p >= DEEP_POWER);
   },
 
-  /* ---------- 鱼竿圆弧搏鱼进度、张力警戒与拉爆/切线仪表 ---------- */
+  /* ---------- 鱼力、耐力与张力 ---------- */
   showReel(item, R) {
     const bar = this.el("fightbar");
     bar.classList.remove("hidden");
     bar.classList.toggle("boss-fight", !!item.boss);
-    const feelKey = item.boss ? "BOSS" : item.rarity;
-    this.el("fightName").textContent = (FIGHT[feelKey] || FIGHT.SSR).feel;
-    const fish = this.el("fightFish");
-    fish.innerHTML = uiFishImage(item, "fight-fish-art", item.name);
-    const glowColor = item.boss ? "rgba(255, 82, 56, .68)" : (RARITY[item.rarity]?.color || "#98e89b");
-    fish.style.setProperty("--fish-glow", glowColor);
-    fish.style.filter = "";
-    this.updateReel(R, R.fishX >= R.zoneX && R.fishX <= R.zoneX + R.zoneW);
+    this.el("fightName").textContent = item.name;
+    this.el("fightFish").innerHTML = uiFishImage(item, "fight-fish-art", "");
+    this.el("fightMeta").textContent = R.fishMaxStamina > R.humanMaxStamina
+      ? "鱼力超过耐力 · 建议升级鱼竿"
+      : (R.hookSite === "tail" ? "尾部挂钩" : R.profile.label) + " · 鱼竿 Lv." + (R.rodLv + 1);
+    this.el("fightMeta").classList.toggle("outmatched", R.fishMaxStamina > R.humanMaxStamina);
+    this.updateReel(R);
   },
 
-  updateReel(R, inZone) {
+  updateReel(R) {
     const bar = this.el("fightbar");
-    const fishEl = this.el("fightFish");
-    const fx = Number.isFinite(R.fishX) ? R.fishX : (R.fishY ?? 0.5);
-    const zx = Number.isFinite(R.zoneX) ? R.zoneX : (R.zoneY ?? 0.3);
-    const zw = Number.isFinite(R.zoneW) ? R.zoneW : (R.zoneH ?? 0.3);
-    const fishStam = Math.max(0, Math.min(1, R.fishStamina ?? (1 - (R.progress || 0))));
-    const humanStam = Math.max(0, Math.min(1, R.humanStamina ?? 1));
-    const tension = Math.max(0, Math.min(1, R.tension ?? 0.16));
-    const surge = R.surge || 0;
-    const shake = R.headshake || 0;
-    const tugT = R.tugT || 0;
-
-    // 精确沿 144° 主圆弧轨道 (圆心 230,226 半径 158) 计算鱼标位置与切线倾角!
-    const deg = -162 + fx * 144;
-    const rad = (deg * Math.PI) / 180;
-    const arcR = 158 + shake * 3.8;
-    const ax = 230 + Math.cos(rad) * arcR;
-    const ay = 226 + Math.sin(rad) * arcR;
-    fishEl.style.left = ((ax / 460) * 100).toFixed(2) + "%";
-    fishEl.style.top = ((ay / 244) * 100).toFixed(2) + "%";
-
-    const baseScale = (inZone ? 1.08 : 1.0) + surge * 0.14;
-    const wriggleX = 1 + Math.sin(tugT * 24) * (0.06 + surge * 0.08) * (0.35 + 0.65 * fishStam);
-    const face = (R.fishDir === 1 ? -1 : 1) * baseScale * wriggleX;
-    const tangentDeg = (deg + 90) * 0.42;
-    const wriggleRot = Math.sin(tugT * (19 + surge * 14)) * (5.5 + surge * 7.5) * (0.3 + 0.7 * fishStam);
-    const tilt = Math.max(-36, Math.min(36, tangentDeg + wriggleRot));
-    fishEl.style.transform = `translate(-50%, -50%) scaleX(${face.toFixed(2)}) scaleY(${baseScale.toFixed(2)}) rotate(${tilt.toFixed(1)}deg)`;
-
-    // SVG 圆弧绿区控鱼带 (pathLength=100 精准映射 0..100%)
-    const z = this.el("fightZone");
-    if (z) {
-      z.style.strokeDasharray = `${(zw * 100).toFixed(2)} 105`;
-      z.style.strokeDashoffset = `${(-zx * 100).toFixed(2)}`;
-    }
-
-    // SVG 圆弧紧绷拉力连线
-    const tLine = this.el("fightTension");
-    if (tLine) {
-      const zCenter = zx + zw * 0.5;
-      const l0 = Math.min(zCenter, fx);
-      const span = Math.max(0.01, Math.abs(fx - zCenter));
-      tLine.style.strokeDasharray = `${(span * 100).toFixed(2)} 105`;
-      tLine.style.strokeDashoffset = `${(-l0 * 100).toFixed(2)}`;
-    }
-
-    bar.style.setProperty("--tug-shift", ((surge * (R.fishDir || 1) * 4.5)).toFixed(1) + "px");
-
-    // 左外圆弧：🐟 鱼的力气；右外圆弧：⚡ 竿线张力(满格爆竿/切线)；内细圆弧：💪 人的力气
-    const fishPct = Math.round(fishStam * 100);
-    const humanPct = Math.round(humanStam * 100);
+    const fishStam = Math.max(0, Math.min(1, R.fishStamina));
+    const humanStam = Math.max(0, Math.min(1, R.humanStamina));
+    const tension = Math.max(0, Math.min(1, R.tension));
+    const fishPoints = Math.ceil(fishStam * R.fishMaxStamina);
+    const humanPoints = Math.ceil(humanStam * R.humanMaxStamina);
     const tensPct = Math.round(tension * 100);
-    const fFill = this.el("fishStamFill");
-    if (fFill) fFill.style.strokeDasharray = `${(fishStam * 100).toFixed(2)} 105`;
-    const hFill = this.el("humanStamFill");
-    if (hFill) hFill.style.strokeDasharray = `${(humanStam * 100).toFixed(2)} 105`;
-    const tFill = this.el("tensionFill");
-    if (tFill) tFill.style.strokeDasharray = `${(tension * 100).toFixed(2)} 105`;
-
-    const fAmt = this.el("fishStamAmount");
-    const fTxt = fishPct <= 22 ? fishPct + "% 力竭!" : fishPct + "%";
-    if (fAmt && fAmt.textContent !== fTxt) fAmt.textContent = fTxt;
-
-    const hAmt = this.el("humanStamAmount");
-    const hTxt = humanPct + "%";
-    if (hAmt && hAmt.textContent !== hTxt) hAmt.textContent = hTxt;
-
-    const tAmt = this.el("tensionAmount");
-    const tTxt = tensPct >= 75 ? tensPct + "% 要断了!" : tensPct + "%";
-    if (tAmt && tAmt.textContent !== tTxt) tAmt.textContent = tTxt;
-
-    const recovering = R.guided && !inZone && R.outside <= R.grace;
-    const direction = fx < zx ? "← 沿弧左追" : "沿弧右拉 →";
-    let hint;
-    if (tensPct >= 78) {
-      hint = "🔥 张力爆表！快顺鱼游向跟进，否则马上爆竿/切线！";
-    } else if (inZone) {
-      hint = fishPct <= 22
-        ? "🐟 鱼快没力气了，稳住弧区提上岸！"
-        : (surge > 0.35 ? "💥 巨物发力猛冲！张力飙升，稳控绿弧！" : "🔄 锁鱼手摇中 · 鱼力正在快速消耗");
-    } else if (recovering) {
-      hint = direction + " · 鱼正扯出绿弧！";
-    } else {
-      hint = direction + " · 失位硬扯，张力狂飙容易爆竿/切线！";
+    const meters = [
+      ["fishStam", fishStam, fishPoints, R.fishMaxStamina, fishPoints + " / " + R.fishMaxStamina],
+      ["humanStam", humanStam, humanPoints, R.humanMaxStamina, humanPoints + " / " + R.humanMaxStamina],
+      ["tension", tension, tensPct, 100, tensPct + "%"],
+    ];
+    for (const [id, ratio, value, maximum, label] of meters) {
+      this.el(id + "Fill").style.width = (ratio * 100).toFixed(2) + "%";
+      const amount = this.el(id + "Amount");
+      if (amount.textContent !== label) amount.textContent = label;
+      const meter = this.el(id + "Meter");
+      meter.setAttribute("aria-valuemax", maximum);
+      meter.setAttribute("aria-valuenow", value);
+      meter.setAttribute("aria-valuetext", label);
     }
+    const hint = tension >= 0.75 ? "张力过高 · 松手泄力"
+      : humanStam <= 0.22 ? "耐力将尽 · 升级鱼竿可提升上限"
+      : !R.winding ? "泄力中 · 按住继续收线"
+      : fishStam <= 0.22 ? "鱼快力竭了 · 继续收线"
+      : R.surge > 0.35 ? "鱼正在冲刺 · 留意张力"
+      : "收线中 · 耗尽鱼力即可钓获";
     const hintEl = this.el("fightHint");
-    if (hintEl && hintEl.textContent !== hint) hintEl.textContent = hint;
-
-    bar.classList.toggle("in", !!inZone);
-    bar.classList.toggle("surging", surge > 0.35);
+    if (hintEl.textContent !== hint) hintEl.textContent = hint;
+    bar.classList.toggle("winding", !!R.winding);
     bar.classList.toggle("near-win", fishStam <= 0.22);
-    bar.classList.toggle("recovering", !!recovering);
-    bar.classList.toggle("high-tension", tension >= 0.72);
-    bar.classList.toggle("danger", humanStam <= 0.28 || tension >= 0.72 || (!inZone && !recovering));
+    bar.classList.toggle("high-tension", tension >= 0.75);
+    bar.classList.toggle("low-endurance", humanStam <= 0.22);
   },
 
   hideReel() { this.el("fightbar").classList.add("hidden"); },
@@ -439,6 +401,7 @@ const ui = {
 
   toast(text) {
     const w = this.el("toastWrap");
+    while (w.children.length >= 2) w.firstElementChild.remove();
     const t = document.createElement("div");
     t.className = "toast";
     t.textContent = text;
@@ -453,6 +416,11 @@ const ui = {
     wrap.innerHTML = "";
     const owned = save.ownedBaits || { 0: true };
     const cur = save.curBait ?? save.baitLv ?? 0;
+    const current = BAITS[cur] || BAITS[0];
+    this.el("currentBaitIcon").textContent = current.emoji;
+    this.el("currentBaitName").textContent = current.name;
+    this.el("baitToggle").title = "鱼饵：" + current.name;
+    this.el("baitToggle").setAttribute("aria-label", "切换鱼饵，当前" + current.name);
 
     BAITS.forEach((b, idx) => {
       const btn = document.createElement("button");
@@ -464,17 +432,19 @@ const ui = {
         btn.setAttribute("aria-pressed", String(isActive));
         btn.title = b.name + "（快捷键 " + (idx + 1) + "）：" + b.desc;
         btn.innerHTML = '<span class="bait-emo">' + b.emoji + '</span><span class="bait-nm">' + uiEscape(b.name) + '</span>';
-        btn.onclick = () => selectBait(idx);
+        btn.onclick = () => { selectBait(idx); if (G.state === STATE.IDLE) this.closeSceneMenu(); };
       } else {
         const canAfford = save.coins >= b.price;
         btn.className = "bait-chip locked" + (canAfford ? " canbuy" : "");
         btn.title = "点击解锁「" + b.name + "」(" + b.price + " 金币)：" + b.desc;
         btn.innerHTML = '<span class="bait-emo">🔒</span><span class="bait-nm">' + uiEscape(b.name) + '</span><b>' + b.price + '🪙</b>';
         btn.onclick = () => {
-          if (save.coins >= b.price) buyBait(idx);
+          if (save.coins >= b.price) { buyBait(idx); if (G.state === STATE.IDLE) this.closeSceneMenu(); }
           else this.toast("购买「" + b.name + "」还差 " + (b.price - save.coins) + " 🪙");
         };
       }
+      btn.disabled = G.state !== STATE.IDLE;
+      btn.dataset.bait = String(idx);
       wrap.appendChild(btn);
     });
 
@@ -517,7 +487,8 @@ const ui = {
   openWorldModal(focusLocId) {
     const mask = this.el("worldMask"), card = this.el("worldCard");
     if (!mask || !card) return;
-    if (mask.classList.contains("hidden")) this._worldFocus = document.activeElement;
+    if (mask.classList.contains("hidden")) this._worldFocus = this._sceneMenuTrigger && this._sceneMenu ? this._sceneMenuTrigger : document.activeElement;
+    this.closeSceneMenu(false);
     this.renderWorldModal(S, focusLocId);
     mask.classList.remove("hidden");
     document.body.classList.add("dialog-open");
@@ -656,8 +627,8 @@ const ui = {
     const bar = this.el("locbar");
     bar.innerHTML = "";
     const current = LOCATIONS.find((l) => l.id === save.curLoc) || LOCATIONS[0];
-    if (this.el("spotName")) this.el("spotName").textContent = current.name;
-    if (this.el("spotDescription")) this.el("spotDescription").textContent = current.desc;
+    this.el("currentLocation").textContent = current.short || current.name;
+    this.el("locationToggle").setAttribute("aria-label", "切换钓场，当前" + current.name);
     if (typeof AudioFX !== "undefined" && AudioFX.ambience) {
       const fishTabActive = this.el("view-fish")?.classList.contains("active");
       AudioFX.ambience(current.id, !G.paused && !!fishTabActive);
@@ -679,38 +650,23 @@ const ui = {
         btn.innerHTML = thumbHtml + "<span>" + uiEscape(loc.short || loc.name) + "</span>" + tally;
         btn.setAttribute("aria-pressed", String(save.curLoc === loc.id));
         btn.title = loc.name + "：" + loc.desc;
-        btn.onclick = () => switchLoc(loc.id);
+        btn.onclick = () => { switchLoc(loc.id); this.closeSceneMenu(); };
       } else {
         const canBuy = save.coins >= loc.price;
         btn.className = "locchip locked" + (canBuy ? " canbuy" : "");
         btn.title = loc.name + "（解锁需 " + loc.price + " 金币）";
-        if (this._pendingUnlock === loc.id) {
-          btn.classList.add("confirm");
-          btn.innerHTML = "确认解锁 " + loc.price + "🪙?";
-        } else {
-          btn.innerHTML = thumbHtml + "<span>🔒 " + uiEscape(loc.short || loc.name) + "</span><b>" + loc.price + "🪙</b>";
-        }
+        btn.innerHTML = thumbHtml + "<span>🔒 " + uiEscape(loc.short || loc.name) + "</span><b>" + loc.price + "🪙</b>";
         btn.onclick = () => {
           if (save.coins < loc.price) {
             this.toast("金币不足，还差 " + (loc.price - save.coins) + " 🪙");
             return;
           }
-          if (this._pendingUnlock === loc.id) {
-            this._pendingUnlock = null;
-            clearTimeout(this._unlockT);
-            unlockLoc(loc.id);
-          } else {
-            this._pendingUnlock = loc.id;
-            this.renderLocbar(save);
-            this._unlockT = setTimeout(() => {
-              if (this._pendingUnlock) {
-                this._pendingUnlock = null;
-                this.renderLocbar(S);
-              }
-            }, 3000);
-          }
+          unlockLoc(loc.id);
+          switchLoc(loc.id);
+          this.closeSceneMenu();
         };
       }
+      btn.dataset.location = loc.id;
       bar.appendChild(btn);
     });
   },
@@ -842,11 +798,13 @@ const ui = {
   /* ---------- 钓具名铺 (鱼竿顺序晋升 + 对口鱼饵任意解锁与自由换挂) ---------- */
   renderShop(save) {
     const view = this.el("view-shop");
-    let html = '<div class="section-intro"><span class="eyebrow">WORLD TACKLE SHOP · 世界钓具名铺</span><h1>名竿镇巨浪，对口鱼饵钓奇鱼。</h1><p>升级远洋名竿提升控鱼绿框；解锁不同鱼饵后可在水边或此处随时免费换挂！</p></div><div class="shop-columns"><section><h2 class="sec-title">01 <span>世界名竿 · 控竿绿框与咬钩加成</span></h2><div class="shoplist">';
+    let html = '<div class="section-intro"><span class="eyebrow">WORLD TACKLE SHOP · 世界钓具名铺</span><h1>升级鱼竿，挑战更大的鱼。</h1><p>鱼竿提高每次搏鱼的耐力上限，鱼线增强抗拉能力。</p></div><div class="shop-columns"><section><h2 class="sec-title">01 <span>世界名竿 · 提升耐力上限</span></h2><div class="shoplist">';
     RODS.forEach((r, i) => { html += this.shopRodRow(save, i, r); });
-    html += '</div></section><section><h2 class="sec-title">02 <span>对口鱼饵盒 · 解锁后随时自由切换</span></h2><div class="shoplist">';
+    html += '</div></section><section><h2 class="sec-title">02 <span>世界鱼饵 · 按鱼种与水域挑选</span></h2><div class="shoplist">';
     BAITS.forEach((b, i) => { html += this.shopBaitRow(save, i, b); });
-    html += '</div></section></div><p class="shop-note">世界大师贴士：不同洲的悬赏红鱼对鱼饵极其挑剔（如开普敦腔棘鱼喜活磷虾、亚马逊巨骨舌鱼喜雷蛙、尼斯湖怪鱼与白鲨王喜鲜肉块）。买下鱼饵后永久收入饵盒，水边可一键快切！</p>';
+    html += '</div></section><section class="shop-line-section"><h2 class="sec-title">03 <span>钓线 · 强化抗拉与大鱼周旋能力</span></h2><div class="line-list">';
+    LINES.forEach((line, i) => { html += this.shopLineRow(save, i, line); });
+    html += '</div></section></div><p class="shop-note">不同水域栖息着不同鱼类；准备合适的钓竿和鱼线，再换上目标鱼偏爱的鱼饵。钓线强度会影响搏鱼时的断线风险。鱼饵买下后永久收入饵盒，也能在水边快捷切换。</p>';
     view.innerHTML = html;
   },
 
@@ -862,7 +820,7 @@ const ui = {
     const eqSrc = typeof FishArt !== "undefined" && FishArt.equipmentImage ? FishArt.equipmentImage("rod", idx) : "";
     const icon = eqSrc ? '<img class="equipment-img" src="' + uiEscape(eqSrc) + '" alt="' + uiEscape(r.name) + '" draggable="false">' : "";
     return '<div class="shoprow tier-' + idx + (state === "equipped" ? " cur" : "") + '"><div class="equipment-art">' + icon + '</div>' +
-      '<div class="shopinfo"><div class="shop-title-row"><b>' + uiEscape(r.name) + '</b><span class="equip-tier">LV.' + (idx + 1) + '</span></div><span>' + uiEscape(r.desc) + '</span></div>' + btn + '</div>';
+      '<div class="shopinfo"><div class="shop-title-row"><b>' + uiEscape(r.name) + '</b><span class="equip-tier">LV.' + (idx + 1) + '</span></div><div class="rod-endurance"><strong>耐力 ' + r.endurance + '</strong><small>' + (idx > save.rodLv ? '+' + (r.endurance - RODS[save.rodLv].endurance) + ' 耐力' : '每次搏鱼补满') + '</small></div><span>' + uiEscape(r.desc) + '</span></div>' + btn + '</div>';
   },
 
   shopBaitRow(save, idx, b) {
@@ -881,6 +839,21 @@ const ui = {
     const icon = eqSrc ? '<img class="equipment-img" src="' + uiEscape(eqSrc) + '" alt="' + uiEscape(b.name) + '" draggable="false">' : "";
     return '<div class="shoprow tier-' + idx + (cur ? " cur" : "") + '"><div class="equipment-art">' + icon + '</div>' +
       '<div class="shopinfo"><div class="shop-title-row"><b>' + b.emoji + ' ' + uiEscape(b.name) + '</b><span class="equip-tier">快捷键 ' + (idx + 1) + '</span></div><span>' + uiEscape(b.desc) + '</span></div>' + btn + '</div>';
+  },
+
+  shopLineRow(save, idx, line) {
+    const current = save.lineLv || 0;
+    let btn, state;
+    if (idx < current) { state = "owned"; btn = '<span class="tag owned">已收藏</span>'; }
+    else if (idx === current) { state = "equipped"; btn = '<span class="tag equipped">✔ 使用中</span>'; }
+    else if (idx === current + 1) {
+      state = "buyable";
+      const afford = save.coins >= line.price;
+      btn = '<button type="button" class="buy' + (afford ? "" : " no") + '" data-type="line" data-idx="' + idx + '">' + line.price + ' 🪙 升级</button>';
+    } else { state = "far"; btn = '<span class="tag far">🔒 需先升上一级</span>'; }
+    const colors = ["#d8e8dc", "#91d8cf", "#e6c877", "#8bd5dc", "#efbb6f"];
+    return '<div class="shoprow line-row tier-' + idx + (state === "equipped" ? " cur" : "") + '"><div class="line-swatch" style="--line-color:' + colors[idx] + '" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<div class="shopinfo"><div class="shop-title-row"><b>' + uiEscape(line.name) + '</b><span class="equip-tier">强度 ' + line.breakRes.toFixed(2) + '×</span></div><span>' + uiEscape(line.desc) + '</span></div>' + btn + '</div>';
   },
 
   /* ---------- 大师手记与成就 ---------- */
@@ -928,6 +901,7 @@ const ui = {
   /* ---------- 页签 ---------- */
   switchTab(name) {
     if (!this.el("view-" + name)) return;
+    this.closeSceneMenu(false);
     this.closeSpecimen();
     this.closeWorldModal();
     const previous = document.querySelector(".tab.active")?.dataset.tab || null;

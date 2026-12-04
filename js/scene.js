@@ -85,6 +85,7 @@ const Scene = {
   float: { x: 0, y: 0, baseX: 0, baseY: 0, vis: false, nibT: 0, latX: 0, tugK: 0 },
   wakeTrail: [],
   catchFx: null,
+  retrieveFx: null,
   snapFx: null,
   fly: null, progress: 0, reelSpin: 0, crankAngle: 0.6, surgeYank: 0, surgeYankDir: 1, chargePower: 0, reelHeld: false,
   clouds: [], shadows: [], stars: [], pads: [], cattails: [], parts: [], rainDrops: [],
@@ -128,7 +129,7 @@ const Scene = {
       const dw = Math.ceil(iw * sc), dh = Math.ceil(ih * sc);
       const idealX = w * 0.5 - dw * (P.anchorX ?? 0.5);
       const dx = Math.round(Math.max(w + bleed - dw, Math.min(-bleed, idealX)));
-      const targetHy = h * 0.47;
+      const targetHy = h * 0.40;
       const idealY = targetHy - dh * P.imgHorizon;
       const dy = Math.round(Math.max(h + bleed - dh, Math.min(-bleed, idealY)));
 
@@ -174,7 +175,7 @@ const Scene = {
     const w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) return;
     const prevW = this.w, prevH = this.h;
-    this.dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(w * this.dpr);
     c.height = Math.round(h * this.dpr);
     this.w = w; this.h = h;
@@ -188,6 +189,12 @@ const Scene = {
         this.fly.sy *= sy; this.fly.ty *= sy;
       }
       if (this.catchFx) { this.catchFx.x *= sx; this.catchFx.y *= sy; }
+      if (this.catchFx?.start) {
+        const p = this.catchFx.start;
+        p.x *= sx; p.y *= sy; p.length *= Math.min(sx,sy);
+        p.hook.x *= sx; p.hook.y *= sy;
+      }
+      if (this.retrieveFx) { this.retrieveFx.sx *= sx; this.retrieveFx.sy *= sy; }
     }
   },
 
@@ -195,6 +202,7 @@ const Scene = {
   setLoc(id) {
     this.loc = SCENES3[id] ? id : "shimanto";
     this.fly = null;
+    this.retrieveFx = null;
     this.phase = "idle";
     this.float.vis = false;
     this.wakeTrail = [];
@@ -225,8 +233,10 @@ const Scene = {
   },
 
   landing(power) {
-    // 居中直立鱼竿正前方落点: 笔直抛向正中水域，蓄力越足越贴近远方深水区!
-    return { x: this.w * (0.48 + (power - 0.5) * 0.06), y: this.yOf(0.68 - power * 0.46) };
+    // 让饵落在竿身一侧的远方水域，避开正中竿身；蓄力越足，落点越接近地平线。
+    const p = Math.max(0, Math.min(1, power));
+    const depth = 0.40 - p * 0.28;
+    return { x: this.w * ((this.w < 760 ? 0.34 : 0.42) + p * 0.04), y: this.yOf(depth) };
   },
 
   castArc(power, start, end, t) {
@@ -237,11 +247,12 @@ const Scene = {
     };
   },
 
-  castOrigin() { return { x: this.w * 0.50, y: this.h * 0.28 }; },
+  castOrigin() { const tip = this.rodTip(); return { x: tip.x, y: tip.y }; },
 
   castTo(power, cb) {
     const { x: tx, y: ty } = this.landing(power);
     this.snapFx = null;
+    this.retrieveFx = null;
     const tip = this.rodTip();
     const sx = tip.x, sy = tip.y;
     const duration = this.reducedMotion ? 0.28 : 0.60;
@@ -271,6 +282,28 @@ const Scene = {
 
   reel(p, held) { this.phase = "reel"; this.progress = p; this.reelHeld = !!held; },
 
+  retrieve({onDone,onSnag}) {
+    this.phase = "retrieve";
+    this.fly = null;
+    this.reelHeld = true;
+    this.float.nibT = 0;
+    this.wakeTrail = [];
+    this.retrieveFx = {
+      sx:this.float.x, sy:this.float.y, t:0, dur:2.05,
+      snagAt:onSnag ? .32+Math.random()*.16 : null,
+      onDone,onSnag,tick:0,
+    };
+  },
+
+  snagged() {
+    this.retrieveFx = null;
+    this.float.baseX = this.float.x;
+    this.float.baseY = this.float.y;
+    this.float.latX = 0; this.float.tugK = 0;
+    this.reel(0,false);
+    this.onFishSurge(1,"SR");
+  },
+
   onFishSurge(dir, rarity) {
     this.surgeYank = 1.0;
     this.surgeYankDir = dir || 1;
@@ -284,6 +317,8 @@ const Scene = {
   },
 
   idle() {
+    this.retrieveFx = null;
+    this.fly = null;
     this.phase = "idle";
     this.float.vis = false;
     this.float.latX = 0;
@@ -297,6 +332,7 @@ const Scene = {
   },
 
   escaped() {
+    this.retrieveFx = null;
     if (this.float.vis) {
       this.spawnPlume(this.float.x, this.float.y, 0.85);
       this.spawnDrops(this.float.x, this.float.y, 11);
@@ -311,18 +347,19 @@ const Scene = {
   rodSnapped() {
     const tip = this.rodTip();
     const bx = tip.bx, by = tip.by, arch = tip.arch || 40;
-    const c1x = bx + (tip.x - bx) * 0.14;
+    const c1x = bx + (tip.x - bx) * 0.36;
     const c1y = by - (by - tip.y) * 0.56 - arch * 0.36;
     const c2x = bx + (tip.x - bx) * 0.66;
     const c2y = Math.min(tip.y - arch * 0.52, by - (by - tip.y) * 0.94);
     const pt = (k) => {
+      if (typeof TackleRig !== "undefined" && TackleRig.ready) return TackleRig.projectAt(k);
       const a = 1 - k;
       return {
         x: a * a * a * bx + 3 * a * a * k * c1x + 3 * a * k * k * c2x + k * k * k * tip.x,
         y: a * a * a * by + 3 * a * a * k * c1y + 3 * a * k * k * c2y + k * k * k * tip.y,
       };
     };
-    const kBreak = 0.50;
+    const kBreak = (0.29 + 1.72 * 0.48) / (0.29 + 1.72);
     const bp = pt(kBreak);
     const upperPts = [];
     for (let i = 0; i <= 10; i++) {
@@ -396,7 +433,7 @@ const Scene = {
     this.reelHeld = false;
   },
 
-  caught(rarity, item) {
+  caught(rarity, item, encounter = {}, start = null) {
     const x = this.float.x || this.w * 0.52;
     const y = this.float.y || this.yOf(0.72);
     this.float.x = x; this.float.y = y; this.float.vis = true;
@@ -408,7 +445,7 @@ const Scene = {
     this.spawnRing(x, y, 1.45);
     const colors = { T: "#a8b8bc", N: "#98e89b", R: "#7ec4ff", SR: "#d5a6ff", SSR: "#ffe070" };
     this.spawnBurst(x, y, colors[rarity] || "#fff", rarity === "SSR" ? 46 : rarity === "SR" ? 30 : 18);
-    this.catchFx = { item: item || null, rarity, x, y, t: 0, dur: 0.82 };
+    this.catchFx = { item: item || null, rarity, x, y, t: 0, dur: 0.82, start, hookSite:encounter.hookSite || "mouth" };
     this.phase = "catch";
     this.addShake(rarity === "SSR" ? 10 : rarity === "SR" ? 5 : 2.2);
     this.reelHeld = false;
@@ -420,7 +457,7 @@ const Scene = {
   /* ---------- 构建生态元素 ---------- */
   build() {
     const P = SCENES3[this.loc];
-    this.fly = null; this.phase = "idle"; this.float.vis = false;
+    this.fly = null; this.retrieveFx = null; this.phase = "idle"; this.float.vis = false;
     this.wakeTrail = [];
     this.chargePower = 0; this.reelHeld = false; this.flashAlpha = 0;
 
@@ -539,62 +576,70 @@ const Scene = {
     const fishStam = R ? R.fishStamina : 0;
     const humStam = R ? R.humanStamina : 1;
     const tension = R ? (R.tension || 0) : 0;
-    const inZone = R ? !!R.inZone : true;
-    const slipping = R ? (!inZone && (!R.guided || R.outside > R.grace)) : false;
+    const winding = R ? !!R.winding : false;
+    const slipping = R ? !winding : false;
     const surge = R ? (R.surge || 0) : 0;
     const headshake = R ? (R.headshake || 0) : 0;
-    return { R, fishStam, humStam, tension, inZone, slipping, surge, headshake };
+    return { R, fishStam, humStam, tension, winding, slipping, surge, headshake };
   },
 
-  /* ---------- 第一人称居中直立鱼竿几何 (笔直朝前透视 + 随鱼左右动态满弓 + 爆竿/切线弹回!) ---------- */
+  /* ---------- 右侧斜持鱼竿的竿尖目标，交给三维钓具统一投影 ---------- */
   rodTip() {
     const w = this.w, h = this.h;
     const compact = w < 760;
-    let bx = w * 0.515;
-    let by = h * (compact ? 1.04 : 1.05);
-    let tipX = w * 0.50;
-    let tipY = h * (compact ? 0.34 : 0.30);
+    const view = typeof TackleRig !== "undefined" ? TackleRig.framing(w,h) : null;
+    const poseScale = view ? view.height / 420 : 1;
+    let bx = view ? view.left + view.width * .98 : w * (compact ? .98 : .88);
+    let by = view ? view.top + view.height * 1.08 : h * 1.08;
+    const baseTipX = view ? view.tip.x : w * (compact ? .32 : .40);
+    let tipX = baseTipX;
+    let tipY = view ? view.tip.y : h * (compact ? .24 : .22);
     let arch = 6; // 笔直挺立微弧
 
     if (this.phase === "charge") {
       // 过顶正抛蓄力: 竿身笔直向后上方微微扬起蓄能
-      tipY -= this.chargePower * (compact ? 42 : 54);
-      tipX += this.chargePower * 8;
-      by += this.chargePower * 12;
+      tipY -= this.chargePower * 42 * poseScale;
+      tipX += this.chargePower * 8 * poseScale;
+      by += this.chargePower * 12 * poseScale;
       arch = -16 - this.chargePower * 28;
     }
     if (this.fly && this.fly.t < 0) {
       const back = Math.max(0, Math.min(1, 1 + this.fly.t / 0.20));
       const snap = Math.sin((1 - back) * Math.PI);
-      tipY = tipY - this.chargePower * 48 * back + snap * 48;
+      tipY += (-this.chargePower * 48 * back + snap * 48) * poseScale;
       arch = (-16 - this.chargePower * 28) * back + snap * 44;
     }
     if (this.phase === "bite") {
       // 咬钩猛顿竿梢: 竿尖直朝水面狠狠下压!
-      tipY += 58 + Math.sin(this.t * 30) * 9;
-      by -= 14;
+      tipY += (58 + Math.sin(this.t * 30) * 9) * poseScale;
+      by -= 14 * poseScale;
       arch = 72 + Math.sin(this.t * 30) * 12;
     }
+    if (this.phase === "retrieve") {
+      tipY += (9+Math.sin(this.t*6)*2)*poseScale;
+      arch = 14;
+    }
     if (this.phase === "reel") {
-      const { R, fishStam, humStam, tension, inZone, slipping, surge, headshake } = this.rodState();
+      const { R, fishStam, humStam, tension, winding, slipping, surge, headshake } = this.rodState();
       const rarityLoad = R ? ({ T: 0.45, N: 0.68, R: 0.85, SR: 1.04, SSR: 1.25, BOSS: 1.38 }[R.rarity] || 0.78) : 0.75;
       const load = rarityLoad * (0.42 + 0.58 * fishStam);
-      const swayX = (this.float.x - w * 0.50) * 0.56;
+      const swayX = (this.float.x / w - .42) * (view ? view.width : w) * .20;
+      tipX += R ? (R.aimX - 0.5) * 12 * poseScale : 0;
       const pumpWave = Math.sin(this.t * 4.8);
       const yank = Math.max(surge, this.surgeYank || 0);
       const dangerVib = (!this.reducedMotion && tension > 0.68)
         ? Math.sin(this.t * 62) * (tension - 0.65) * 16
         : 0;
 
-      // 居中稳握扬竿: 握把与纺车轮居中稳立在圆弧仪表盘正中空区，随抽竿轻微起伏
-      by = h * (compact ? 1.02 : 1.055) - (inZone ? pumpWave * 7 : 0);
+      // 手柄保持在右侧，竿尖随鱼的拉力和收线节奏起伏。
+      by = h * 1.08 - (this.reelHeld ? pumpWave * 7 : 0);
 
       if ((humStam < 0.32 || tension > 0.78) && !this.reducedMotion) {
         bx += Math.sin(this.t * 42) * (tension > 0.78 ? 3.8 : 2.6);
         by += Math.cos(this.t * 47) * (tension > 0.78 ? 3.2 : 2.4);
       }
 
-      const pumpY = inZone
+      const pumpY = winding
         ? -pumpWave * 14 + yank * 22 + headshake * 6.5
         : (slipping ? 26 + Math.sin(this.t * 34) * 9 + yank * 24 : Math.sin(this.t * 22) * 6 + yank * 16);
       const jitterX = !this.reducedMotion
@@ -604,15 +649,15 @@ const Scene = {
         : 0;
 
       // 张力越高竿尖下压弯弓越狠，直逼爆竿极限!
-      tipX = w * 0.50 + swayX + jitterX + dangerVib;
-      tipY = h * (compact ? 0.25 : 0.27) + load * 36 + tension * (compact ? 64 : 84) + pumpY;
+      tipX = baseTipX + swayX + (jitterX + dangerVib) * poseScale;
+      tipY = (view ? view.top + view.height * .18 : h * .18) + (load * 28 + tension * 48 + pumpY) * poseScale;
       arch = 48 + load * 44 + tension * 72 + yank * 22 + (slipping ? 18 : 0);
     }
     if (this.catchFx) {
       const k = Math.min(1, this.catchFx.t / this.catchFx.dur);
       const whip = Math.sin(Math.PI * Math.min(1, k * 1.15));
       by -= 18 * (1 - k * 0.5);
-      tipY -= whip * (this.reducedMotion ? 16 : 62);
+      tipY -= whip * (this.reducedMotion ? 16 : 62) * poseScale;
       arch = (1 - k) * 64 + whip * 22;
     }
     if (this.snapFx) {
@@ -621,15 +666,18 @@ const Scene = {
       const osc = Math.sin(sf.t * 28) * damp;
       if (sf.kind === "line") {
         // 切线瞬间弹性剧烈向后上方弹回抖动!
-        tipY -= 68 * damp + osc * 34;
-        tipX += osc * 22;
+        tipY -= (68 * damp + osc * 34) * poseScale;
+        tipX += osc * 22 * poseScale;
         arch = -38 * damp + osc * 24;
       } else {
         // 爆竿瞬间断杆下半截骤然回弹震颤
-        tipY -= 32 * damp + osc * 16;
-        tipX += osc * 14;
+        tipY -= (32 * damp + osc * 16) * poseScale;
+        tipX += osc * 14 * poseScale;
         arch = -18 * damp + osc * 14;
       }
+    }
+    if (typeof TackleRig !== "undefined" && TackleRig.ready) {
+      return TackleRig.prepare(this, { x: tipX, y: tipY, arch });
     }
     return { x: tipX, y: tipY, bx, by, arch };
   },
@@ -640,15 +688,25 @@ const Scene = {
     const k = Math.min(1, fx.t / fx.dur);
     const lift = 1 - Math.pow(1 - k, 3);
     const scale = this.scaleOf(fx.y);
-    const length = Math.min(this.w * 0.35, 76 + scale * 60 + 36 * lift);
-    const x = fx.x + (this.w * 0.50 - fx.x) * lift * 0.55;
-    const y = fx.y - lift * Math.min(this.h * 0.34, 98 + 60 * scale) * (this.reducedMotion ? 0.45 : 1);
-    const angle = -0.42 + Math.sin(k * 16) * 0.24 * (1 - k);
-    return {
-      x, y, length, angle,
-      mouthX: x + Math.cos(angle) * length * 0.40,
-      mouthY: y + Math.sin(angle) * length * 0.40,
+    const start = fx.start;
+    const length0 = start?.length || 76+scale*60;
+    const length = Math.min(this.w*.35,length0+36*lift);
+    const hook0 = start?.hook || {x:fx.x,y:fx.y};
+    const hook = {
+      x:hook0.x+(this.w*.50-hook0.x)*lift*.55,
+      y:hook0.y-lift*Math.min(this.h*.34,98+60*scale)*(this.reducedMotion?.45:1),
     };
+    const heading = start?.options.heading || 1;
+    const angle0 = start?.options.angle || 0;
+    // Hang from the actual landmark, including curled eel/ribbonfish tails.
+    const hang = FishArt.attachmentPoint(fx.item,0,0,length,0,{heading},fx.hookSite);
+    const turn = -Math.PI/2-Math.atan2(hang.y,hang.x)-angle0;
+    const angle = angle0+Math.atan2(Math.sin(turn),Math.cos(turn))*lift*.78+Math.sin(k*16)*.12*(1-k);
+    const phase = (start?.phase || 0)+fx.t*5;
+    const options = {heading,angle,scaleY:(start?.options.scaleY || 1)*(1-lift)+lift,
+      swim:fx.item?.rarity !== "T",swimAmp:(start?.options.swimAmp || .045)*(1-lift)+.035*lift,natural:true};
+    const offset = FishArt.attachmentPoint(fx.item,0,0,length,phase,options,fx.hookSite);
+    return {item:fx.item,x:hook.x-offset.x,y:hook.y-offset.y,length,angle,phase,options,hook,hookSite:fx.hookSite};
   },
 
   /* ---------- 粒子与水柱特效 ---------- */
@@ -824,6 +882,35 @@ const Scene = {
     }
 
     // 等待/咬钩涟漪与水底气泡
+    if (this.retrieveFx && this.phase === "retrieve" && !(typeof G !== "undefined" && G.paused)) {
+      const F = this.retrieveFx;
+      F.t += clockDt;
+      const p = Math.min(1,F.t/F.dur);
+      const tip = this.rodTip();
+      const near = {x:Math.min(w*.62,tip.x-24),y:Math.min(h*.69,F.sy+(h-F.sy)*.30)};
+      const onWater = p < .72;
+      const k = onWater ? p/.72 : (p-.72)/.28;
+      const from = onWater ? {x:F.sx,y:F.sy} : near;
+      const to = onWater ? near : {x:tip.x+5,y:tip.y+52};
+      this.float.x = from.x+(to.x-from.x)*k;
+      this.float.y = from.y+(to.y-from.y)*k;
+      this.crankAngle += dt*7.4;
+      this.reelSpin = this.crankAngle*5.2;
+      F.tick += clockDt;
+      if (F.tick >= .09) { F.tick = 0; AudioFX.reelTick(); }
+      if (onWater) {
+        this.wakeTrail.push({x:this.float.x,y:this.float.y,life:0});
+        if (this.wakeTrail.length>24) this.wakeTrail.shift();
+      }
+      if (F.onSnag && p >= F.snagAt) {
+        this.retrieveFx = null;
+        F.onSnag();
+      } else if (p >= 1) {
+        this.retrieveFx = null;
+        F.onDone();
+      }
+    }
+
     if (this.float.vis && (this.phase === "wait" || this.phase === "bite")) {
       this.ringT -= dt;
       if (this.ringT <= 0) {
@@ -844,26 +931,26 @@ const Scene = {
     if (this.surgeYank > 0) this.surgeYank = Math.max(0, this.surgeYank - dt * 2.5);
     if (this.phase === "reel") {
       const baseK = Math.max(0, Math.min(1, this.progress));
-      const { R, inZone, slipping, surge, headshake } = this.rodState();
+      const { R, winding, slipping, surge, headshake } = this.rodState();
       const fishPos = R ? R.fishX : 0.5;
 
       // 双向拔河拉锯: 扬竿摇轮把鱼往岸边拽(+pumpPull)，大鱼发力/失位把鱼线往深水猛扯(-fishYank)!
-      const pumpPull = inZone ? Math.max(0, Math.sin(this.t * 4.8)) * 0.075 : 0;
+      const pumpPull = this.reelHeld ? Math.max(0, Math.sin(this.t * 4.8)) * 0.055 : 0;
       const fishYank = (R ? (R.tugOffset || 0) * 0.85 + surge * 0.13 : 0) + (slipping ? 0.08 : 0);
       const wantK = Math.max(-0.06, Math.min(0.98, baseK + pumpPull - fishYank));
       this.float.tugK = (this.float.tugK || 0) + (wantK - (this.float.tugK || 0)) * Math.min(1, 9.5 * dt);
       const k = this.float.tugK;
 
       // 鱼在横向条偏左(<0.5)则水面落点向左猛窜，偏右(>0.5)则向右猛窜 + 摇头摆尾拉扯!
-      const targetLat = (fishPos - 0.5) * w * 0.38 * (1 - Math.max(0, k) * 0.30)
-        + headshake * 14
-        + Math.sin(this.t * 7.6) * 9 * (1 - Math.max(0, k) * 0.25);
+      const targetLat = (fishPos - 0.5) * w * 0.28 * (1 - Math.max(0, k) * 0.30)
+        + headshake * (w < 760 ? 4 : 8)
+        + Math.sin(this.t * 7.6) * 4 * (1 - Math.max(0, k) * 0.25);
       this.float.latX = (this.float.latX || 0) + (targetLat - (this.float.latX || 0)) * Math.min(1, 8.2 * dt);
-      const nx = Math.max(w * 0.14, Math.min(w * 0.86, this.float.baseX + (this.w * 0.50 - this.float.baseX) * Math.max(0, k) * 0.72 + this.float.latX));
+      const nx = Math.max(w * 0.16, Math.min(w * 0.59, this.float.baseX + (w * 0.43 - this.float.baseX) * Math.max(0, k) * 0.45 + this.float.latX));
       // 保持水面挣扎真鱼清晰呈现在居中圆弧仪表盘正上方的开阔水面，完全不与仪表胶囊重叠!
-      const clearBottomY = Math.max(this.yOf(0.07), h - (w < 760 ? 216 : 268));
+      const clearBottomY = Math.max(this.yOf(0.16), h - (w < 760 ? 160 : 218));
       const reelStartY = Math.min(this.float.baseY, clearBottomY - 14);
-      const reelNearY = Math.min(this.yOf(0.22), clearBottomY - 4);
+      const reelNearY = Math.min(this.yOf(0.52), clearBottomY - 4);
       const ny = Math.max(this.yOf(0.05), Math.min(clearBottomY, reelStartY + (reelNearY - reelStartY) * k));
       this.float.x = nx;
       this.float.y = ny;
@@ -871,15 +958,12 @@ const Scene = {
       this.wakeTrail.push({ x: nx, y: ny, life: 0 });
       if (this.wakeTrail.length > 32) this.wakeTrail.shift();
 
-      // 手摇曲柄角速度(约 1.5~2.2 圈/秒清晰圆周摇轮；压竿瞬间快摇收虚线；跑鱼时被猛拽倒转!)
-      const crankVel = inZone
-        ? (8.8 + Math.max(0, -Math.sin(this.t * 4.8)) * 5.4)
-        : slipping
-          ? -7.2
-          : 3.8;
+      // 曲柄约每秒一圈；止逆结构在松手或鱼冲刺时锁住摇柄。
+      const crankVel = this.reelHeld
+        ? (6.2 + Math.max(0, -Math.sin(this.t * 4.8)) * 1.5)
+        : 0;
       this.crankAngle = (this.crankAngle || 0) + dt * crankVel;
-      // 纺车轮飞轮线壳按 ~4.2:1 齿比高速旋转!
-      this.reelSpin += dt * crankVel * 4.2;
+      this.reelSpin = this.crankAngle * 5.2;
 
       this.sprayT -= dt;
       if (this.sprayT <= 0) {
@@ -897,11 +981,11 @@ const Scene = {
           const tens = R ? (R.tension || 0) : 0;
           if (slipping || tens >= 0.72) {
             this.parts.push({
-              kind: "burst", x: w * 0.49, y: this.h * (w < 760 ? 0.78 : 0.83),
+              kind: "burst", x: tip.bx * 0.84 + tip.x * 0.16, y: this.h * 0.80,
               vx: (Math.random() - 0.5) * 95, vy: -35 - Math.random() * 75,
               ttl: 0.34, life: 0, color: tens >= 0.80 ? "#ff4e32" : "#ffb35c", r: 2.0 + tens * 0.8, star: tens >= 0.78,
             });
-          } else if (inZone && Math.random() < 0.55) {
+          } else if (winding && Math.random() < 0.55) {
             this.parts.push({
               kind: "drop", x: tip.x + (Math.random() - 0.5) * 14, y: tip.y + 4, waterY: this.h + 20,
               vx: (Math.random() - 0.5) * 45, vy: -25 - Math.random() * 45, ttl: 0.42, life: 0, r: 1.3, splashed: true,
@@ -1158,7 +1242,7 @@ const Scene = {
         if (sy0 < 0) sy0 = 0;
         if (sy0 + dstH > dh) sy0 = Math.max(0, dh - dstH);
         const srcH = Math.max(1, Math.min(dh - sy0, dstH));
-        ctx.drawImage(bgCanvas, 0, sy0, dw, srcH, Math.round(dx + shiftX * 2) * 0.5, y0i, dw, dstH);
+        ctx.drawImage(bgCanvas, 0, sy0, dw, srcH, Math.round((dx + shiftX) * 2) * 0.5, y0i, dw, dstH);
       } else {
         let sy0 = (y0 + rippleY - dy) / sc;
         let sh = (y1 - y0) / sc;
@@ -1566,20 +1650,37 @@ const Scene = {
   },
 
   /* ---------- 水面半潜挣扎真鱼与翻滚水花 (直观呈现鱼的拉拉扯扯!) ---------- */
-  drawStrugglingFish(ctx) {
-    if (this.phase !== "reel" || this.catchFx || !this.float.vis) return;
-    const item = (typeof G !== "undefined" && G && G.target) ? G.target : null;
-    if (!item || typeof FishArt === "undefined" || !FishArt.draw) return;
-
-    const { R, inZone, slipping, surge, fishStam, headshake } = this.rodState();
+  strugglingFishPose() {
+    if (this.phase !== "reel" || this.catchFx || !this.float.vis) return null;
+    const item = typeof G !== "undefined" ? G.target : null;
+    if (!item) return null;
+    const { R, winding, slipping, surge, fishStam, headshake } = this.rodState();
     const s = this.scaleOf(this.float.y);
     const dir = R ? (R.fishDir || 1) : 1;
-    const rarityMul = { T: 0.78, N: 0.90, R: 1.04, SR: 1.20, SSR: 1.38 }[item.rarity] || 1;
-    const fishLen = Math.max(34, (48 + 44 * s) * rarityMul);
+    const motion = R?.profile || fishMotionProfile(item);
+    const sizeMul = item.rarity === "T" ? 0.78 : Math.min(1.65, 0.72 + Math.log2(1 + (item.wMax || 1)) * 0.11);
+    const length = Math.max(30,(48+44*s)*sizeMul)*(item.rarity === "T" ? .8 : 1);
+    const jump = motion.leap && surge > 0.35 ? Math.sin((surge - 0.35) / 0.65 * Math.PI) * 20 * s : 0;
+    const pumpTurn = winding ? Math.max(0,Math.sin(this.t*4.8))*.35 : 0;
+    const exhausted = fishStam < .22 ? 1-fishStam/.22 : 0;
+    const tailHook = R?.hookSite === "tail";
+    const angle = dir*(-.10+pumpTurn*.22+Math.sin(this.t*(4+surge*4))*(.05+surge*.08)-exhausted*.3-jump*.012)
+      + (tailHook ? Math.sin(this.t*16)*.12*fishStam : 0);
+    const phase = this.t*motion.swimRate*(exhausted ? .6 : 1+surge*.6);
+    const options = {heading:dir,angle,scaleY:.74+exhausted*.048,
+      swim:item.rarity !== "T",swimAmp:motion.tail*(exhausted ? .65 : 1+surge*.8)*(tailHook ? 1.3 : 1),natural:true};
+    const hookSite = tailHook ? "tail" : "mouth";
+    const hook = {x:this.float.x+headshake*3*s,y:this.float.y+(2+motion.depth*4)*s-jump};
+    const offset = FishArt.attachmentPoint(item,0,0,length,phase,options,hookSite);
+    const x = hook.x-offset.x, y = hook.y-offset.y;
+    const tail = FishArt.attachmentPoint(item,x,y,length,phase,options,"tail");
+    return {item,x,y,length,phase,options,hook,hookSite,tail,s,dir,surge,slipping,motion};
+  },
 
-    // 挣扎鱼位于浮漂后下方水层，随发力猛拽与摇头剧烈摆动!
-    const fx = this.float.x + dir * (12 + surge * 10) * s + headshake * 6 * s;
-    const fy = this.float.y + (6 + (1 - surge) * 3) * s;
+  drawStrugglingFish(ctx) {
+    const pose = this.strugglingFishPose();
+    if (!pose) return;
+    const {item,x:fx,y:fy,length:fishLen,s,dir,surge,slipping,motion} = pose;
 
     ctx.save();
     // 1) 水面透视暗影(柔和融水，不画生硬深色椭圆底板)
@@ -1598,25 +1699,10 @@ const Scene = {
     // 2) 半潜挣扎真鱼本体: 仅裁剪露出水面及浅表水层部分，逃窜时朝外猛拽，抽竿时被拽回!
     ctx.save();
     ctx.beginPath();
-    ctx.rect(fx - fishLen, fy - fishLen * 0.8, fishLen * 2, fishLen * 0.92);
+    ctx.rect(fx - fishLen, fy - fishLen, fishLen * 2, this.float.y + 14 * s - (fy - fishLen));
     ctx.clip();
-    ctx.translate(fx, fy + 2 * s);
-    const pumpTurn = inZone ? Math.max(0, Math.sin(this.t * 4.8)) * 0.35 : 0;
-    const exhaustedRoll = fishStam < 0.22 ? (1 - fishStam / 0.22) * 0.30 : 0;
-    if (item.rarity === "T") {
-      ctx.rotate(Math.sin(this.t * 4) * 0.18);
-      ctx.globalAlpha = 0.78;
-      FishArt.draw(ctx, item, 0, 0, fishLen * 0.80, this.t * 4, { swim: false });
-    } else {
-      const faceSign = dir >= 0 ? -1 : 1;
-      ctx.scale(faceSign, 0.74 + exhaustedRoll * 0.16);
-      const struggleAngle = -0.14 + pumpTurn * 0.42 + Math.sin(this.t * (18 + surge * 14)) * (0.14 + surge * 0.12) - exhaustedRoll;
-      ctx.rotate(struggleAngle);
-      ctx.globalAlpha = 0.88;
-      const swimPhase = this.t * (fishStam < 0.22 ? 10 : 21 + surge * 16 + (slipping ? 8 : 0));
-      const swimAmp = fishStam < 0.22 ? 0.06 : (0.13 + surge * 0.075 + (slipping ? 0.04 : 0));
-      FishArt.draw(ctx, item, 0, 0, fishLen, swimPhase, { swim: true, swimAmp });
-    }
+    ctx.globalAlpha = item.rarity === "T" ? .78 : .90-motion.depth*.22;
+    FishArt.draw(ctx,item,fx,fy,fishLen,pose.phase,pose.options);
     ctx.restore();
 
     // 3) 贴合水面透视平面的水平椭圆涟漪与白沫浪花 (绝不竖直画圆!)
@@ -1642,12 +1728,28 @@ const Scene = {
       ctx.ellipse(bx, by, br * 1.35, br * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    const tailX = fx - dir * fishLen * 0.36;
+    const tailX = pose.tail.x;
     const tailSplash = Math.abs(Math.sin(this.t * 22));
     ctx.fillStyle = `rgba(245, 253, 255, ${(0.50 + tailSplash * 0.38).toFixed(3)})`;
     ctx.beginPath();
-    ctx.ellipse(tailX, fy - 1 * s, (7 + surge * 9) * s, (3.2 + tailSplash * 4.5) * s, dir * -0.28, 0, Math.PI * 2);
+    ctx.ellipse(tailX, pose.tail.y, (7 + surge * 9) * s, (3.2 + tailSplash * 4.5) * s, dir * -0.28, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  },
+
+  drawHook(ctx,point,toward,length) {
+    const r = Math.max(1.5,Math.min(2.8,length*.018));
+    ctx.save();
+    ctx.translate(point.x,point.y);
+    ctx.rotate(Math.atan2(toward.y-point.y,toward.x-point.x)+Math.PI/2);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(230,239,231,.92)";
+    ctx.lineWidth = .9;
+    ctx.beginPath();
+    ctx.moveTo(0,-r*2.4);ctx.lineTo(0,-r);
+    ctx.quadraticCurveTo(0,r*1.1,r,r*.6);
+    ctx.quadraticCurveTo(r*1.8,0,r*.8,-r*.35);
+    ctx.stroke();
     ctx.restore();
   },
 
@@ -1655,10 +1757,12 @@ const Scene = {
   drawLineAndFloat(ctx) {
     const tip = this.rodTip();
     const caught = this.catchPose();
+    const fish = this.strugglingFishPose();
     const showFloat = !caught && (this.float.vis || (this.fly && this.fly.t >= 0));
-    const s = this.phase === "fly" ? Math.max(0.6, this.scaleOf(this.float.y)) : this.scaleOf(this.float.y);
-    const { R, slipping, surge, headshake } = this.rodState();
-    const fx = this.float.x + (this.phase === "reel" ? (Math.sin(this.t * 24) * 2.8 + headshake * 4.5) * s : 0);
+    // 远处浮漂保留最低可读尺寸，避免落点缩成无法辨认的一点。
+    const s = Math.max(0.72, this.scaleOf(this.float.y));
+    const { R, slipping, surge } = this.rodState();
+    let fx = this.float.x;
 
     const nibDip = this.float.nibT > 0 && !this.fly ? Math.sin(Math.min(1, this.float.nibT / 0.58) * Math.PI) * 6.5 * s : 0;
     const dip = this.phase === "bite"
@@ -1668,7 +1772,12 @@ const Scene = {
         : this.phase === "wait"
           ? Math.sin(this.t * 2.1) * 1.6 * s
           : 0;
-    const fy = this.float.y + dip + nibDip;
+    let fy = this.float.y + dip + nibDip;
+    if (fish) {
+      const dx = tip.x-fish.hook.x, dy = tip.y-fish.hook.y, dist = Math.max(1,Math.hypot(dx,dy));
+      fx = fish.hook.x+dx/dist*22*s;
+      fy = fish.hook.y+dy/dist*22*s;
+    }
 
     if (this.fly && this.fly.trail?.length > 1) {
       ctx.save();
@@ -1682,30 +1791,30 @@ const Scene = {
     }
 
     const end = caught
-      ? { x: caught.mouthX, y: caught.mouthY }
+      ? caught.hook
       : showFloat
-        ? { x: fx, y: fy + 2 * s }
+        ? { x: fx, y: fy }
         : null;
 
     if (end) {
       // 搏鱼全程(含轻松拖动模式!)鱼线均处于紧绷高频震颤拉扯态!
-      const tight = caught || this.phase === "bite" || this.phase === "reel";
+      const tight = caught || this.phase === "bite" || this.phase === "reel" || this.phase === "retrieve";
       const sag = tight ? (slipping ? 0.3 : 1.0) : this.phase === "fly" ? 7 : 15;
       const vibAmp = this.phase === "reel" ? (1.8 + surge * 2.8 + (slipping ? 1.8 : 0)) : 1.5;
       const vib = tight && !this.reducedMotion ? Math.sin(this.t * 52) * vibAmp : 0;
       const mx = (tip.x + end.x) * 0.5 + vib, my = (tip.y + end.y) * 0.5 + sag;
 
       // 水下子线直连挣扎中的鱼嘴
-      if (this.phase === "reel" && !caught) {
-        const dir = R ? (R.fishDir || 1) : 1;
+      if (fish && !caught) {
         ctx.save();
         ctx.strokeStyle = "rgba(220, 248, 245, 0.58)";
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(end.x, end.y);
-        ctx.lineTo(this.float.x + dir * (10 + surge * 8) * s, this.float.y + 7 * s);
+        ctx.lineTo(fish.hook.x,fish.hook.y);
         ctx.stroke();
         ctx.restore();
+        this.drawHook(ctx,fish.hook,tip,fish.length);
       }
 
       ctx.beginPath();
@@ -1720,11 +1829,18 @@ const Scene = {
         ? "rgba(255, 86, 62, 0.98)"
         : slipping || tens >= 0.58
           ? "rgba(255, 176, 118, 0.95)"
-          : tight
-            ? "rgba(255, 250, 222, 0.94)"
-            : "rgba(232, 246, 242, 0.82)";
+          : (LINES[S.lineLv || 0] || LINES[0]).screenColor;
       ctx.lineWidth = tens >= 0.78 ? 1.85 : tight ? 1.35 : 0.9;
       ctx.stroke();
+
+      if (this.phase === "retrieve") {
+        const bait = {x:fx-4*s,y:fy+16*s};
+        ctx.strokeStyle = "rgba(220,242,232,.66)";ctx.lineWidth = 1;
+        ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(bait.x,bait.y);ctx.stroke();
+        this.drawHook(ctx,bait,end,80*s);
+        ctx.fillStyle = "#c89066";
+        ctx.beginPath();ctx.ellipse(bait.x+1,bait.y,2*s,1.2*s,-.7,0,Math.PI*2);ctx.fill();
+      }
 
       // 紧绷鱼线切开水面激起斜向水雾白线!
       if (this.phase === "reel" && !this.reducedMotion) {
@@ -1787,9 +1903,10 @@ const Scene = {
 
     ctx.save();
     const waterY = this.float.y;
-    const tilt = this.phase === "fly" ? -0.55 : this.phase === "reel" ? -0.32 : Math.sin(this.t * 1.9) * 0.04;
+    const airborne = this.phase === "fly" || (this.retrieveFx && this.retrieveFx.t/this.retrieveFx.dur >= .72);
+    const tilt = this.phase === "fly" ? -0.55 : this.phase === "reel" || this.phase === "retrieve" ? -0.32 : Math.sin(this.t * 1.9) * 0.04;
 
-    if (this.phase !== "fly") {
+    if (!airborne) {
       ctx.save();
       ctx.translate(fx, waterY);
       ctx.scale(1, -0.55);
@@ -1798,7 +1915,7 @@ const Scene = {
       ctx.restore();
     }
 
-    if (this.phase !== "fly") {
+    if (!airborne) {
       ctx.beginPath();
       ctx.rect(fx - 40 * s, waterY - 80 * s, 80 * s, 82 * s);
       ctx.clip();
@@ -1811,12 +1928,16 @@ const Scene = {
     ctx.restore();
     ctx.restore();
 
-    if (this.phase !== "fly") {
+    if (!airborne) {
       ctx.save();
       ctx.strokeStyle = this.phase === "bite" ? "rgba(255, 215, 130, 0.78)" : "rgba(235, 248, 250, 0.45)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.ellipse(fx, waterY, 7.5 * s, 2.3 * s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(232, 248, 244, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(fx, waterY, 14 * s, 3.6 * s, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2189,7 +2310,7 @@ const Scene = {
     const fx = this.catchFx;
     if (!fx || !fx.item) return;
     const pose = this.catchPose();
-    const { x, y, length, angle } = pose;
+    const { x, y, length } = pose;
     const scale = this.scaleOf(fx.y);
     const k = Math.min(1, fx.t / fx.dur);
 
@@ -2230,847 +2351,33 @@ const Scene = {
     }
 
     if (typeof FishArt !== "undefined" && FishArt.draw) {
-      FishArt.draw(ctx, fx.item, x, y, length, fx.t * 15, { angle, swim: true, swimAmp: 0.095 });
+      FishArt.draw(ctx,fx.item,x,y,length,pose.phase,pose.options);
+      const tip = this.rodTip(), dx = tip.x-pose.hook.x, dy = tip.y-pose.hook.y;
+      const dist = Math.max(1,Math.hypot(dx,dy));
+      ctx.strokeStyle = (LINES[S.lineLv || 0] || LINES[0]).screenColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();ctx.moveTo(pose.hook.x+dx/dist*14,pose.hook.y+dy/dist*14);
+      ctx.lineTo(pose.hook.x,pose.hook.y);ctx.stroke();
+      this.drawHook(ctx,pose.hook,tip,length);
     }
     ctx.restore();
   },
 
-  /* ---------- 吉卜力写实动漫风：中空立体翻折亚麻袖口与户外猎装小臂 ---------- */
-  drawCuffAndSleeve(ctx, cuffX, cuffY, elbowX, elbowY, cuffR, elbowR, u) {
-    const dx = elbowX - cuffX, dy = elbowY - cuffY;
-    const len = Math.hypot(dx, dy) || 1;
-    const ax = dx / len, ay = dy / len; // points down arm toward elbow
-    // Perpendicular vector pointing toward upper/sunlit side (py <= 0)
-    let px = -ay, py = ax;
-    if (py > 0) { px = -px; py = -py; }
-
-    // 1) 袖口投射在手腕皮肤上的柔和环状接触暗影 (塑造手腕从袖筒内穿出的立体感!)
-    ctx.fillStyle = "rgba(68, 34, 20, 0.28)";
-    ctx.beginPath();
-    ctx.ellipse(
-      cuffX - ax * 2.4 * u,
-      cuffY - ay * 2.4 * u,
-      cuffR * 0.96,
-      3.8 * u,
-      Math.atan2(py, px),
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-
-    // 2) 户外森系猎装小臂衣袖 (带布料自然垂坠弧度、受光面与衣褶暗纹)
-    const slvStartX = cuffX + ax * 5.8 * u, slvStartY = cuffY + ay * 5.8 * u;
-    const slvR0 = cuffR * 1.15;
-    const slvG = ctx.createLinearGradient(
-      slvStartX + px * slvR0, slvStartY + py * slvR0,
-      slvStartX - px * slvR0, slvStartY - py * slvR0
-    );
-    slvG.addColorStop(0, "#55745f");
-    slvG.addColorStop(0.36, "#395242");
-    slvG.addColorStop(0.80, "#23352a");
-    slvG.addColorStop(1, "#17241c");
-
-    const midX = (slvStartX + elbowX) * 0.5, midY = (slvStartY + elbowY) * 0.5;
-    const midR = (slvR0 + elbowR) * 0.53;
-    ctx.fillStyle = slvG;
-    ctx.beginPath();
-    ctx.moveTo(slvStartX + px * slvR0, slvStartY + py * slvR0);
-    ctx.quadraticCurveTo(
-      midX + px * (midR + 2.2 * u),
-      midY + py * (midR + 2.2 * u),
-      elbowX + px * elbowR,
-      elbowY + py * elbowR
-    );
-    ctx.lineTo(elbowX - px * elbowR, elbowY - py * elbowR);
-    ctx.quadraticCurveTo(
-      midX - px * (midR + 3.6 * u),
-      midY - py * (midR + 3.6 * u),
-      slvStartX - px * slvR0,
-      slvStartY - py * slvR0
-    );
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = "rgba(16, 26, 20, 0.84)";
-    ctx.lineWidth = 1.25 * u;
-    ctx.stroke();
-
-    // 衣袖受光高光带与自然斜向布料折痕
-    ctx.strokeStyle = "rgba(138, 174, 146, 0.34)";
-    ctx.lineWidth = 1.3 * u;
-    ctx.beginPath();
-    ctx.moveTo(slvStartX + px * (slvR0 * 0.72), slvStartY + py * (slvR0 * 0.72));
-    ctx.quadraticCurveTo(
-      midX + px * (midR * 0.76),
-      midY + py * (midR * 0.76),
-      elbowX + px * (elbowR * 0.74),
-      elbowY + py * (elbowR * 0.74)
-    );
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(12, 22, 16, 0.44)";
-    ctx.lineWidth = 1.2 * u;
-    ctx.beginPath();
-    for (let f = 0; f < 3; f++) {
-      const ft = 0.16 + f * 0.25;
-      const fx0 = slvStartX + (elbowX - slvStartX) * ft;
-      const fy0 = slvStartY + (elbowY - slvStartY) * ft;
-      const fr = slvR0 + (elbowR - slvR0) * ft;
-      ctx.moveTo(fx0 - px * (fr * 0.74), fy0 - py * (fr * 0.74));
-      ctx.quadraticCurveTo(
-        fx0 + ax * 8 * u - px * (fr * 0.10),
-        fy0 + ay * 8 * u - py * (fr * 0.10),
-        fx0 + ax * 4 * u + px * (fr * 0.42),
-        fy0 + ay * 4 * u + py * (fr * 0.42)
-      );
-    }
-    ctx.stroke();
-
-    // 3) 3D 弧形翻折亚麻米白内衬袖口 (自然包裹圆柱手腕，带内壁暗缘与纽扣!)
-    const cuffW = 8.4 * u;
-    const c2x = cuffX + ax * cuffW, c2y = cuffY + ay * cuffW;
-    const bow = 3.2 * u;
-    const rC = cuffR * 1.18;
-    const cuffG = ctx.createLinearGradient(
-      cuffX + px * rC, cuffY + py * rC,
-      cuffX - px * rC, cuffY - py * rC
-    );
-    cuffG.addColorStop(0, "#f6eedc");
-    cuffG.addColorStop(0.50, "#dfd3bc");
-    cuffG.addColorStop(1, "#a69980");
-
-    ctx.fillStyle = cuffG;
-    ctx.beginPath();
-    ctx.moveTo(cuffX + px * rC, cuffY + py * rC);
-    ctx.quadraticCurveTo(cuffX - ax * bow, cuffY - ay * bow, cuffX - px * rC, cuffY - py * rC);
-    ctx.quadraticCurveTo(
-      (cuffX + c2x) * 0.5 - px * (rC * 1.05),
-      (cuffY + c2y) * 0.5 - py * (rC * 1.05),
-      c2x - px * rC, c2y - py * rC
-    );
-    ctx.quadraticCurveTo(c2x - ax * bow, c2y - ay * bow, c2x + px * rC, c2y + py * rC);
-    ctx.quadraticCurveTo(
-      (cuffX + c2x) * 0.5 + px * (rC * 1.05),
-      (cuffY + c2y) * 0.5 + py * (rC * 1.05),
-      cuffX + px * rC, cuffY + py * rC
-    );
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = "rgba(52, 44, 32, 0.76)";
-    ctx.lineWidth = 1.15 * u;
-    ctx.stroke();
-
-    // 翻袖车缝明线与木纹袖扣
-    const midCx = (cuffX + c2x) * 0.5, midCy = (cuffY + c2y) * 0.5;
-    ctx.strokeStyle = "rgba(128, 112, 88, 0.48)";
-    ctx.lineWidth = 0.82 * u;
-    ctx.beginPath();
-    ctx.moveTo(midCx + px * (rC * 0.88), midCy + py * (rC * 0.88));
-    ctx.quadraticCurveTo(midCx - ax * bow, midCy - ay * bow, midCx - px * (rC * 0.88), midCy - py * (rC * 0.88));
-    ctx.stroke();
-
-    ctx.fillStyle = "#594028";
-    ctx.strokeStyle = "rgba(255, 240, 214, 0.45)";
-    ctx.lineWidth = 0.65 * u;
-    ctx.beginPath();
-    ctx.arc(midCx + px * (rC * 0.44), midCy + py * (rC * 0.44), 1.95 * u, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  },
-
-  /* ---------- 第一人称居中直立五阶匠心鱼竿、正前透视 K 型导环、居中纺车轮、爆竿断梢演出与 3× 手绘双手 ---------- */
+  /* ---------- 统一透视的手臂、双手、鱼竿与纺车轮，以及断梢演出 ---------- */
   drawRod(ctx) {
     const tip = this.rodTip();
-    const bx = tip.bx, by = tip.by;
-    const arch = tip.arch || 6;
-    const lv = (typeof S !== "undefined" && S && Number.isFinite(S.rodLv)) ? S.rodLv : 0;
-    const { inZone, slipping, fishStam, tension } = this.rodState();
-    const isRodBroken = !!(this.snapFx && this.snapFx.kind === "rod");
-    const maxK = isRodBroken ? this.snapFx.kBreak : 1.0;
-
-    const themes = [
-      { c0: "#4c3316", c1: "#b88a3e", c2: "#f3daa0", rim: "#8ec5b8", grip: ["#5c3e22", "#9d7648", "#cfa876"], seat: "#362b22", reel: ["#8c6d38", "#e5c883", "#47371d"], ring: "#dfbe78", bamboo: true },
-      { c0: "#12171d", c1: "#303b47", c2: "#8293a6", rim: "#72a2ba", grip: ["#181c22", "#343b46", "#c63c3e"], seat: "#1f252e", reel: ["#2b333e", "#8e9dad", "#161b22"], ring: "#e04f4f", carbon: true },
-      { c0: "#0f3324", c1: "#2c7a57", c2: "#a6ecc0", rim: "#8ef0c8", grip: ["#2d2218", "#5e4630", "#8ab661"], seat: "#24362c", reel: ["#365242", "#c8dca0", "#1a2b22"], ring: "#d4ee9e", jungle: true },
-      { c0: "#0e234a", c1: "#2563ba", c2: "#add9ff", rim: "#8ce2ff", grip: ["#141d2e", "#283956", "#e4b254"], seat: "#1a2842", reel: ["#2c4c78", "#f2d68a", "#15253d"], ring: "#ffe08e", ocean: true },
-      { c0: "#542210", c1: "#cf8f2e", c2: "#fff4c8", rim: "#ffd88a", grip: ["#421614", "#7c2822", "#f6cb6e"], seat: "#3d1816", reel: ["#8e2c22", "#ffe89e", "#461410"], ring: "#ffe88a", dragon: true },
-    ][Math.max(0, Math.min(4, lv))];
-
-    // 居中直立一点透视曲线: 下段握把挺拔垂直稳立，上段随张力与鱼向左右大幅度动态满弓!
-    const c1x = bx + (tip.x - bx) * 0.14;
-    const c1y = by - (by - tip.y) * 0.56 - arch * 0.36;
-    const c2x = bx + (tip.x - bx) * 0.66;
-    const c2y = Math.min(tip.y - arch * 0.52, by - (by - tip.y) * 0.94);
-
-    const pt = (k) => {
-      const a = 1 - k;
-      return {
-        x: a * a * a * bx + 3 * a * a * k * c1x + 3 * a * k * k * c2x + k * k * k * tip.x,
-        y: a * a * a * by + 3 * a * a * k * c1y + 3 * a * k * k * c2y + k * k * k * tip.y,
-      };
-    };
-    const frameAt = (k) => {
-      const e = 0.005;
-      const p0 = pt(Math.max(0, k - e)), p1 = pt(Math.min(1, k + e));
-      const dx = p1.x - p0.x, dy = p1.y - p0.y;
-      const l = Math.hypot(dx, dy) || 1;
-      const tx = dx / l, ty = dy / l; // 沿竿身向上指向竿尖 (ty < 0)
-      // 右侧法向量 rx > 0 (垂直向上的杆身左侧为 -rx, 右侧为 +rx!)
-      let rx = -ty, ry = tx;
-      if (rx < 0) { rx = -rx; ry = -ry; }
-      return { tx, ty, rx, ry, uprightAng: Math.atan2(tx, -ty) };
-    };
-
-    const u = Math.max(0.80, Math.min(1.24, this.w / 1060));
-    const handScale = u * 1.08;
-    const compactView = this.w < 760;
-
-    // 1) 搏鱼/高张力挥竿残影与爆竿警戒红光辉
-    if ((this.phase === "reel" || this.catchFx || (this.fly && this.fly.t < 0)) && !this.reducedMotion && !isRodBroken) {
-      ctx.save();
-      const hotDanger = tension >= 0.72;
-      const ghostShift = this.catchFx ? 12 : hotDanger ? Math.sin(this.t * 48) * 6.5 : slipping ? -6 : 5;
-      ctx.strokeStyle = hotDanger
-        ? `rgba(255, 76, 48, ${(0.24 + (tension - 0.72) * 0.95).toFixed(3)})`
-        : slipping
-          ? "rgba(255, 134, 72, 0.22)"
-          : inZone && this.phase === "reel"
-            ? "rgba(162, 245, 198, 0.18)"
-            : "rgba(255, 238, 178, 0.16)";
-      for (let g = 1; g <= 2; g++) {
-        ctx.lineWidth = (hotDanger ? 8.5 - g * 2.0 : 6.2 - g * 1.6) * u;
-        ctx.beginPath();
-        for (let i = 0; i <= 16; i++) {
-          const k = i / 16;
-          const p = pt(k);
-          const ox = p.x + g * ghostShift * k * 0.7;
-          const oy = p.y + g * Math.abs(ghostShift) * k * 0.4;
-          if (i === 0) ctx.moveTo(ox, oy); else ctx.lineTo(ox, oy);
-        }
-        ctx.stroke();
-      }
+    if (typeof TackleRig === "undefined" || !TackleRig.draw(ctx, this)) {
+      // Lightweight loading / unsupported-WebGL fallback, without fabricated anatomy.
+      ctx.save(); ctx.strokeStyle = "#283b35"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(tip.bx, tip.by); ctx.lineTo(tip.x, tip.y); ctx.stroke(); ctx.restore();
+    }
+    const broken = this.snapFx;
+    if (broken?.kind === "rod" && !broken.splashed) {
+      ctx.save();ctx.translate(broken.bx, broken.by);ctx.rotate(broken.rot);
+      ctx.globalAlpha = Math.max(0, 1 - broken.t / broken.dur);
+      ctx.strokeStyle = "#293f39";ctx.lineWidth = 2;ctx.lineCap = "round";
+      ctx.beginPath();broken.upperPts.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));ctx.stroke();
       ctx.restore();
     }
-
-    // 预计算第一人称正前方一点透视竿身粗细: 近景握把饱满 -> 中段挺拔 -> 远端竿尖纤敏
-    const blankHalfW = (k) => (8.4 * Math.pow(1 - k, 1.12) + 1.05) * u;
-    const gripExtra = (k) => {
-      if (k <= 0.15) {
-        if (k < 0.03) return 3.4 * u;
-        const t = (k - 0.03) / 0.12;
-        return (2.2 + Math.sin(t * Math.PI) * 1.6) * u;
-      }
-      if (k > 0.15 && k < 0.25) return 2.2 * u;
-      if (k >= 0.25 && k <= 0.32) {
-        const t = (k - 0.25) / 0.07;
-        return Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85) * 2.0 * u * (1 - t * 0.45);
-      }
-      return 0;
-    };
-
-    const hGrip = pt(0.198), hf = frameAt(0.198);
-    const rp = pt(0.215), rf = frameAt(0.215);
-    // 居中前左挂式纺车轮定位 (轮脚从直立轮座向左前方探出，方便左手自然在左侧手摇!)
-    const rcx = rp.x - rf.rx * 25 * u + rf.tx * 2 * u;
-    const rcy = rp.y - rf.ry * 25 * u + rf.ty * 2 * u;
-
-    // 2) 右手背面掌托层 (直立竿后方)
-    if (typeof HandArt !== "undefined" && HandArt.drawRightBack) {
-      HandArt.drawRightBack(ctx, hGrip.x, hGrip.y, hf.uprightAng, handScale);
-    }
-
-    // 3) 正前方 3/4 透视直立纺车轮 (线杯沿竿身垂直朝上对齐，PE 鱼线笔直穿入导环!)
-    const spoolAng = Math.atan2(-rf.ty, -rf.tx); // local -X 沿竿身朝上指向竿尖!
-    const spinS = Math.sin(this.reelSpin), spinC = Math.cos(this.reelSpin);
-    const spCx = rcx + rf.tx * 12 * u + rf.rx * 4 * u;
-    const spCy = rcy + rf.ty * 12 * u + rf.ry * 4 * u;
-
-    const rollerLocalX = -2.2 * u;
-    const rollerLocalY = spinS * 12.2 * u;
-    const cosB = Math.cos(spoolAng), sinB = Math.sin(spoolAng);
-    const lineOriginX = spCx + rollerLocalX * cosB - rollerLocalY * sinB;
-    const lineOriginY = spCy + rollerLocalX * sinB + rollerLocalY * cosB;
-
-    const drawBailHalf = (frontPass) => {
-      const isFront = spinC >= 0;
-      if (isFront !== frontPass) return;
-      ctx.save();
-      ctx.translate(spCx, spCy);
-      ctx.rotate(spoolAng);
-      ctx.strokeStyle = "#1c222a";
-      ctx.lineWidth = 3.4 * u;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(10 * u, rollerLocalY * 0.55);
-      ctx.quadraticCurveTo(3 * u, rollerLocalY * 1.05, rollerLocalX, rollerLocalY);
-      ctx.stroke();
-      ctx.strokeStyle = themes.reel[1];
-      ctx.lineWidth = 1.9 * u;
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(245, 248, 255, 0.88)";
-      ctx.lineWidth = 1.3 * u;
-      ctx.beginPath();
-      ctx.moveTo(rollerLocalX, rollerLocalY);
-      ctx.bezierCurveTo(-14 * u, rollerLocalY * 0.9, -14 * u, -rollerLocalY * 0.85, -1.5 * u, -rollerLocalY * 0.92);
-      ctx.stroke();
-
-      ctx.fillStyle = themes.ring;
-      ctx.strokeStyle = "#261d12";
-      ctx.lineWidth = 1.0 * u;
-      ctx.beginPath();
-      ctx.arc(rollerLocalX, rollerLocalY, 2.7 * u, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    drawBailHalf(false);
-
-    // 精密金属线杯 (垂直朝上正对第一枚导环)
-    ctx.save();
-    ctx.translate(spCx, spCy);
-    ctx.rotate(spoolAng);
-
-    const skirtG = ctx.createLinearGradient(0, -11 * u, 0, 11 * u);
-    skirtG.addColorStop(0, themes.reel[1]);
-    skirtG.addColorStop(0.45, themes.reel[0]);
-    skirtG.addColorStop(0.85, themes.reel[2]);
-    skirtG.addColorStop(1, "#12171d");
-    ctx.fillStyle = skirtG;
-    ctx.strokeStyle = "#181e24";
-    ctx.lineWidth = 1.2 * u;
-    ctx.beginPath();
-    ctx.roundRect(1.5 * u, -10.5 * u, 10.8 * u, 21 * u, 3.0 * u);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(12, 16, 22, 0.68)";
-    [-5.8, 0, 5.8].forEach((hyOff) => {
-      ctx.beginPath();
-      ctx.ellipse(6.8 * u, hyOff * u, 2.2 * u, 1.35 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    const lineCoreG = ctx.createLinearGradient(0, -8.8 * u, 0, 8.8 * u);
-    if (slipping || tension >= 0.72) {
-      lineCoreG.addColorStop(0, "#ffd29e");
-      lineCoreG.addColorStop(0.5, tension >= 0.8 ? "#ff4e32" : "#ff7d42");
-      lineCoreG.addColorStop(1, "#a63518");
-    } else {
-      lineCoreG.addColorStop(0, "#fff0ba");
-      lineCoreG.addColorStop(0.5, "#d8b866");
-      lineCoreG.addColorStop(1, "#7d642c");
-    }
-    ctx.fillStyle = lineCoreG;
-    ctx.fillRect(-6.8 * u, -8.6 * u, 8.8 * u, 17.2 * u);
-    ctx.strokeStyle = "rgba(42, 30, 14, 0.28)";
-    ctx.lineWidth = 0.72 * u;
-    ctx.beginPath();
-    for (let lx = -5.6; lx <= 1; lx += 1.7) {
-      ctx.moveTo(lx * u, -8.4 * u);
-      ctx.lineTo(lx * u, 8.4 * u);
-    }
-    ctx.stroke();
-
-    ctx.fillStyle = themes.ring;
-    ctx.strokeStyle = "#221c14";
-    ctx.lineWidth = 1.05 * u;
-    ctx.beginPath();
-    ctx.roundRect(-9.6 * u, -10.2 * u, 3.2 * u, 20.4 * u, 1.6 * u);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#242c36";
-    ctx.beginPath();
-    ctx.moveTo(-9.6 * u, -6.2 * u);
-    ctx.lineTo(-12.6 * u, -3.6 * u);
-    ctx.lineTo(-12.6 * u, 3.6 * u);
-    ctx.lineTo(-9.6 * u, 6.2 * u);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    drawBailHalf(true);
-
-    if (this.phase === "reel" && !this.reducedMotion) {
-      ctx.save();
-      ctx.translate(spCx, spCy);
-      ctx.rotate(spoolAng);
-      ctx.strokeStyle = tension >= 0.72
-        ? "rgba(255, 86, 56, 0.68)"
-        : slipping
-          ? "rgba(255, 134, 68, 0.56)"
-          : "rgba(182, 250, 212, 0.44)";
-      ctx.lineWidth = 2.1 * u;
-      ctx.beginPath();
-      ctx.ellipse(-2 * u, 0, 5.2 * u, 13.0 * u, 0, this.reelSpin, this.reelSpin + 1.9);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 4) 居中直立一点透视 5 枚富士陶瓷 K 型导环 (沿竿身正前方逐级收缩!)
-    const guideSpecs = [
-      { k: 0.35, r: 5.5, off: 5.8 },
-      { k: 0.50, r: 4.4, off: 4.5 },
-      { k: 0.65, r: 3.5, off: 3.5 },
-      { k: 0.79, r: 2.8, off: 2.7 },
-      { k: 0.91, r: 2.2, off: 2.0 },
-    ].filter((gs) => gs.k <= maxK - 0.02);
-
-    const guides = guideSpecs.map((gs) => {
-      const gp = pt(gs.k), gf = frameAt(gs.k);
-      const bw = blankHalfW(gs.k);
-      // 导环挂在直立竿身略偏左前侧 (顺接左侧纺车轮出线轨迹!)
-      const gx = gp.x - gf.rx * (bw + gs.off * u * 0.75);
-      const gy = gp.y - gf.ry * (bw + gs.off * u * 0.75) + gf.ty * (gs.off * 0.25 * u);
-      return { ...gs, gp, gf, bw, gx, gy, rr: gs.r * u };
-    });
-
-    if (!isRodBroken && !(this.snapFx && this.snapFx.kind === "line")) {
-      ctx.save();
-      ctx.strokeStyle = tension >= 0.76
-        ? "rgba(255, 92, 62, 0.96)"
-        : slipping
-          ? "rgba(255, 168, 108, 0.95)"
-          : this.phase === "reel"
-            ? "rgba(255, 250, 222, 0.92)"
-            : "rgba(230, 244, 240, 0.74)";
-      ctx.lineWidth = (tension >= 0.76 ? 1.65 : this.phase === "reel" || this.phase === "bite" ? 1.3 : 0.95) * u;
-      ctx.beginPath();
-      ctx.moveTo(lineOriginX, lineOriginY);
-      guides.forEach((g) => ctx.lineTo(g.gx, g.gy));
-      ctx.lineTo(tip.x, tip.y);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 5) 居中直立鱼竿主体 (高光圆柱漆面 + 碳布/竹节纹理 + 分体握把与轮座; 爆竿时仅画断裂下半截!)
-    const N = isRodBroken ? 18 : 34;
-    const rightPts = [], leftPts = [];
-    for (let i = 0; i <= N; i++) {
-      const k = (i / N) * maxK;
-      const p = pt(k), f = frameAt(k);
-      const hw = blankHalfW(k);
-      rightPts.push({ x: p.x + f.rx * hw, y: p.y + f.ry * hw, k, p, f, hw });
-      leftPts.push({ x: p.x - f.rx * hw, y: p.y - f.ry * hw });
-    }
-
-    const fMid = frameAt(Math.min(0.42, maxK * 0.7)), pMid = pt(Math.min(0.42, maxK * 0.7));
-    const rg = ctx.createLinearGradient(
-      pMid.x - fMid.rx * 8 * u, pMid.y - fMid.ry * 8 * u,
-      pMid.x + fMid.rx * 8 * u, pMid.y + fMid.ry * 8 * u
-    );
-    rg.addColorStop(0, themes.c2);
-    rg.addColorStop(0.36, themes.c1);
-    rg.addColorStop(0.80, themes.c0);
-    rg.addColorStop(1, themes.rim);
-
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.moveTo(leftPts[0].x, leftPts[0].y);
-    for (let i = 1; i <= N; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
-    if (isRodBroken) {
-      // 💥 爆竿锯齿状断裂截面!
-      const bp = pt(maxK), bf = frameAt(maxK), bhw = blankHalfW(maxK);
-      ctx.lineTo(bp.x - bf.rx * bhw * 0.35 + bf.tx * 7 * u, bp.y - bf.ry * bhw * 0.35 + bf.ty * 7 * u);
-      ctx.lineTo(bp.x + bf.rx * bhw * 0.15 - bf.tx * 3 * u, bp.y + bf.ry * bhw * 0.15 - bf.ty * 3 * u);
-      ctx.lineTo(bp.x + bf.rx * bhw * 0.65 + bf.tx * 5 * u, bp.y + bf.ry * bhw * 0.65 + bf.ty * 5 * u);
-    }
-    for (let i = N; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = tension >= 0.76 ? "rgba(255, 86, 56, 0.88)" : "rgba(24, 30, 36, 0.72)";
-    ctx.lineWidth = (tension >= 0.76 ? 1.45 : 0.92) * u;
-    ctx.stroke();
-
-    // 竿身左上高光镜面线
-    ctx.strokeStyle = tension >= 0.76
-      ? "rgba(255, 168, 128, 0.86)"
-      : slipping
-        ? "rgba(255, 196, 138, 0.78)"
-        : "rgba(255, 255, 248, 0.56)";
-    ctx.lineWidth = (tension >= 0.76 ? 1.55 : 1.05) * u;
-    ctx.beginPath();
-    const hiStart = Math.min(N - 1, Math.round(N * 0.28));
-    for (let i = hiStart; i <= N - 1; i++) {
-      const rp0 = rightPts[i];
-      const lx = rp0.p.x - rp0.f.rx * rp0.hw * 0.48;
-      const ly = rp0.p.y - rp0.f.ry * rp0.hw * 0.48;
-      if (i === hiStart) ctx.moveTo(lx, ly); else ctx.lineTo(lx, ly);
-    }
-    ctx.stroke();
-
-    if (themes.bamboo) {
-      [0.33, 0.48, 0.62, 0.76, 0.88].filter((k) => k < maxK - 0.02).forEach((k) => {
-        const p = pt(k), f = frameAt(k), hw = blankHalfW(k) * 1.14;
-        ctx.strokeStyle = "#3f2910";
-        ctx.lineWidth = 2.5 * u;
-        ctx.beginPath();
-        ctx.moveTo(p.x - f.rx * hw, p.y - f.ry * hw);
-        ctx.lineTo(p.x + f.rx * hw, p.y + f.ry * hw);
-        ctx.stroke();
-        ctx.strokeStyle = "#fae4a8";
-        ctx.lineWidth = 0.95 * u;
-        ctx.beginPath();
-        ctx.moveTo(p.x + f.tx * 1.3 * u - f.rx * hw, p.y + f.ty * 1.3 * u - f.ry * hw);
-        ctx.lineTo(p.x + f.tx * 1.3 * u + f.rx * hw, p.y + f.ty * 1.3 * u + f.ry * hw);
-        ctx.stroke();
-      });
-    } else {
-      ctx.strokeStyle = themes.carbon
-        ? "rgba(225, 84, 84, 0.34)"
-        : themes.dragon
-          ? "rgba(255, 238, 168, 0.42)"
-          : "rgba(255, 255, 255, 0.22)";
-      ctx.lineWidth = 0.85 * u;
-      ctx.beginPath();
-      const wStart = Math.min(N - 2, Math.round(N * 0.32));
-      for (let i = wStart; i < N - 2; i += 2) {
-        ctx.moveTo(leftPts[i].x, leftPts[i].y);
-        ctx.lineTo(rightPts[i + 1].x, rightPts[i + 1].y);
-        ctx.moveTo(rightPts[i].x, rightPts[i].y);
-        ctx.lineTo(leftPts[i + 1].x, leftPts[i + 1].y);
-      }
-      ctx.stroke();
-    }
-
-    // 导环绑线漆环与斜透视陶瓷导环本体
-    guides.forEach((g) => {
-      const { gp, gf, bw, gx, gy, rr } = g;
-      const k0 = Math.max(0.32, g.k - 0.013), k1 = Math.min(maxK - 0.02, g.k + 0.013);
-      const a0 = pt(k0), a1 = pt(k1), f0 = frameAt(k0), f1 = frameAt(k1);
-      const w0 = blankHalfW(k0) * 1.12, w1 = blankHalfW(k1) * 1.12;
-      ctx.fillStyle = themes.c0;
-      ctx.beginPath();
-      ctx.moveTo(a0.x - f0.rx * w0, a0.y - f0.ry * w0);
-      ctx.lineTo(a1.x - f1.rx * w1, a1.y - f1.ry * w1);
-      ctx.lineTo(a1.x + f1.rx * w1, a1.y + f1.ry * w1);
-      ctx.lineTo(a0.x + f0.rx * w0, a0.y + f0.ry * w0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = themes.ring;
-      ctx.lineWidth = 0.9 * u;
-      ctx.beginPath();
-      ctx.moveTo(a0.x - f0.rx * w0, a0.y - f0.ry * w0);
-      ctx.lineTo(a0.x + f0.rx * w0, a0.y + f0.ry * w0);
-      ctx.stroke();
-
-      const footRearX = gp.x - gf.tx * rr * 0.85 - gf.rx * bw * 0.78;
-      const footRearY = gp.y - gf.ty * rr * 0.85 - gf.ry * bw * 0.78;
-      const footFrontX = gp.x + gf.tx * rr * 0.75 - gf.rx * bw * 0.78;
-      const footFrontY = gp.y + gf.ty * rr * 0.75 - gf.ry * bw * 0.78;
-
-      ctx.strokeStyle = "#182028";
-      ctx.lineWidth = 2.2 * u;
-      ctx.beginPath();
-      ctx.moveTo(footRearX, footRearY); ctx.lineTo(gx, gy);
-      ctx.moveTo(footFrontX, footFrontY); ctx.lineTo(gx + gf.tx * rr * 0.2, gy + gf.ty * rr * 0.2);
-      ctx.stroke();
-      ctx.strokeStyle = themes.ring;
-      ctx.lineWidth = 1.15 * u;
-      ctx.stroke();
-
-      ctx.save();
-      ctx.translate(gx, gy);
-      ctx.rotate(gf.uprightAng + 0.15);
-      ctx.strokeStyle = themes.ring;
-      ctx.lineWidth = 1.55 * u;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rr, rr * 0.62, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = "#141a22";
-      ctx.lineWidth = 1.05 * u;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rr * 0.72, rr * 0.42, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // 高可见度荧光竿稍 (未爆竿时)
-    if (!isRodBroken) {
-      const p88 = pt(0.88), p93 = pt(0.93);
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#f7f9f6";
-      ctx.lineWidth = 3.0 * u;
-      ctx.beginPath(); ctx.moveTo(p88.x, p88.y); ctx.lineTo(p93.x, p93.y); ctx.stroke();
-      ctx.strokeStyle = tension >= 0.74
-        ? "#ff3b28"
-        : slipping
-          ? "#ff6238"
-          : (this.phase === "reel" && fishStam < 0.25 ? "#7cf5a8" : "#ff783a");
-      ctx.lineWidth = 2.6 * u;
-      ctx.beginPath(); ctx.moveTo(p93.x, p93.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
-      ctx.fillStyle = themes.ring;
-      ctx.beginPath(); ctx.arc(tip.x, tip.y, 2.2 * u, 0, Math.PI * 2); ctx.fill();
-    } else {
-      // 💥 翻滚飞入水中的断掉上半截鱼竿!
-      const sf = this.snapFx;
-      const a = Math.max(0, 1 - Math.max(0, (sf.t - 0.85) / 0.6));
-      if (a > 0.02) {
-        ctx.save();
-        ctx.globalAlpha = a;
-        ctx.translate(sf.bx, sf.by);
-        ctx.rotate(sf.rot);
-        ctx.strokeStyle = "#182028";
-        ctx.lineWidth = 5.4 * u;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        sf.upperPts.forEach((p, idx) => { if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-        ctx.stroke();
-        ctx.strokeStyle = themes.c1;
-        ctx.lineWidth = 3.6 * u;
-        ctx.stroke();
-        // 荧光断稍尖端
-        const lastP = sf.upperPts[sf.upperPts.length - 1];
-        const prevP = sf.upperPts[sf.upperPts.length - 2];
-        ctx.strokeStyle = "#ff5b36";
-        ctx.lineWidth = 2.6 * u;
-        ctx.beginPath(); ctx.moveTo(prevP.x, prevP.y); ctx.lineTo(lastP.x, lastP.y); ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // 分体式防滑握把 + 枪灰富士轮座 + 金属装饰环
-    const drawContouredSection = (kStart, kEnd, steps, cTop, cMid, cBot) => {
-      const lArr = [], rArr = [];
-      for (let s = 0; s <= steps; s++) {
-        const k = kStart + (kEnd - kStart) * (s / steps);
-        const p = pt(k), f = frameAt(k);
-        const hw = blankHalfW(k) + gripExtra(k);
-        lArr.push({ x: p.x - f.rx * hw, y: p.y - f.ry * hw });
-        rArr.push({ x: p.x + f.rx * hw, y: p.y + f.ry * hw });
-      }
-      const km = (kStart + kEnd) * 0.5, pm = pt(km), fm = frameAt(km);
-      const hwm = blankHalfW(km) + gripExtra(km);
-      const gg = ctx.createLinearGradient(pm.x - fm.rx * hwm, pm.y - fm.ry * hwm, pm.x + fm.rx * hwm, pm.y + fm.ry * hwm);
-      gg.addColorStop(0, cTop);
-      gg.addColorStop(0.52, cMid);
-      gg.addColorStop(1, cBot);
-      ctx.fillStyle = gg;
-      ctx.beginPath();
-      ctx.moveTo(lArr[0].x, lArr[0].y);
-      for (let i = 1; i < lArr.length; i++) ctx.lineTo(lArr[i].x, lArr[i].y);
-      for (let i = rArr.length - 1; i >= 0; i--) ctx.lineTo(rArr[i].x, rArr[i].y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "rgba(20, 16, 14, 0.76)";
-      ctx.lineWidth = 1.0 * u;
-      ctx.stroke();
-    };
-
-    drawContouredSection(0.005, 0.15, 8, themes.grip[2], themes.grip[1], themes.grip[0]);
-    drawContouredSection(0.15, 0.25, 6, "#66707c", themes.seat, "#14181e");
-    drawContouredSection(0.25, 0.32, 6, themes.grip[2], themes.grip[1], themes.grip[0]);
-
-    [0.03, 0.15, 0.25, 0.32].forEach((ck) => {
-      const cp = pt(ck), cf = frameAt(ck);
-      const chw = blankHalfW(ck) + gripExtra(ck) + 0.5 * u;
-      ctx.strokeStyle = themes.ring;
-      ctx.lineWidth = 1.85 * u;
-      ctx.beginPath();
-      ctx.moveTo(cp.x - cf.rx * chw, cp.y - cf.ry * chw);
-      ctx.lineTo(cp.x + cf.rx * chw, cp.y + cf.ry * chw);
-      ctx.stroke();
-    });
-
-    // 6) 居中纺车轮金属齿轮箱与弧形轮脚 (嵌入直立轮座左侧!)
-    ctx.save();
-    ctx.fillStyle = themes.reel[0];
-    ctx.strokeStyle = "#161c22";
-    ctx.lineWidth = 1.2 * u;
-    ctx.beginPath();
-    ctx.moveTo(rp.x - rf.rx * 5 * u + rf.tx * 5 * u, rp.y - rf.ry * 5 * u + rf.ty * 5 * u);
-    ctx.quadraticCurveTo((rp.x + rcx) * 0.5, (rp.y + rcy) * 0.5 - 3 * u, rcx + rf.rx * 4 * u + rf.tx * 8 * u, rcy + rf.ry * 4 * u + rf.ty * 8 * u);
-    ctx.lineTo(rcx + rf.rx * 6 * u - rf.tx * 7 * u, rcy + rf.ry * 6 * u - rf.ty * 7 * u);
-    ctx.quadraticCurveTo((rp.x + rcx) * 0.5, (rp.y + rcy) * 0.5 + 3 * u, rp.x - rf.rx * 5 * u - rf.tx * 5 * u, rp.y - rf.ry * 5 * u - rf.ty * 5 * u);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.save();
-    ctx.translate(rcx, rcy);
-    ctx.rotate(spoolAng);
-
-    ctx.fillStyle = "rgba(6, 14, 20, 0.32)";
-    ctx.beginPath();
-    ctx.ellipse(2 * u, 5 * u, 20 * u, 14 * u, 0.10, 0, Math.PI * 2);
-    ctx.fill();
-
-    const bodyG = ctx.createRadialGradient(-4 * u, -5 * u, 2 * u, 1 * u, 1 * u, 22 * u);
-    bodyG.addColorStop(0, themes.reel[1]);
-    bodyG.addColorStop(0.52, themes.reel[0]);
-    bodyG.addColorStop(0.88, themes.reel[2]);
-    bodyG.addColorStop(1, "#121820");
-
-    ctx.fillStyle = bodyG;
-    ctx.strokeStyle = "#141a22";
-    ctx.lineWidth = 1.35 * u;
-    ctx.beginPath();
-    ctx.moveTo(-10 * u, -10 * u);
-    ctx.bezierCurveTo(-1 * u, -15 * u, 14 * u, -12 * u, 20 * u, -2 * u);
-    ctx.bezierCurveTo(22 * u, 4.5 * u, 14 * u, 12.5 * u, 2 * u, 13.5 * u);
-    ctx.bezierCurveTo(-9 * u, 14 * u, -15 * u, 7 * u, -13.5 * u, -2 * u);
-    ctx.quadraticCurveTo(-13 * u, -7 * u, -10 * u, -10 * u);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    const plateG = ctx.createLinearGradient(-9 * u, -9 * u, 9 * u, 9 * u);
-    plateG.addColorStop(0, "#2f3946");
-    plateG.addColorStop(0.55, "#1d242e");
-    plateG.addColorStop(1, "#3f4c5c");
-    ctx.fillStyle = plateG;
-    ctx.strokeStyle = themes.ring;
-    ctx.lineWidth = 1.2 * u;
-    ctx.beginPath();
-    ctx.ellipse(0.5 * u, 0.5 * u, 10.0 * u, 8.6 * u, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = themes.ring;
-    [[-6.8, -4.5], [7.6, -3.5], [1.4, 6.8]].forEach(([sx, sy]) => {
-      ctx.beginPath(); ctx.arc(sx * u, sy * u, 1.05 * u, 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.restore();
-    ctx.restore();
-
-    // 7) 居中直立鱼竿·右手正手包握 (3× 超采样手绘半指手套右手 + 柔褶猎装右小臂从右下自然伸入!)
-    ctx.save();
-    const rAng = hf.uprightAng;
-    const cosR = Math.cos(rAng), sinR = Math.sin(rAng);
-    const rWristX = hGrip.x + (28.5 * cosR - 12.2 * sinR) * handScale;
-    const rWristY = hGrip.y + (28.5 * sinR + 12.2 * cosR) * handScale;
-    const rElbowX = rWristX + (compactView ? 128 : 196) * handScale;
-    const rElbowY = Math.max(rWristY + (compactView ? 105 : 122) * handScale, this.h + 46);
-    if (typeof HandArt !== "undefined" && HandArt.drawRightFront) {
-      HandArt.drawSleeve(ctx, false, rWristX, rWristY, rElbowX, rElbowY, handScale);
-      HandArt.drawRightFront(ctx, hGrip.x, hGrip.y, rAng, handScale);
-    }
-    ctx.restore();
-
-    // 8) 左侧 CNC 折弯手摇曲柄与玫瑰木 T 字握丸 (居中纺车轮左侧圆周旋转!)
-    const ca = this.phase === "reel" || this.catchFx ? (this.crankAngle || 0) : 2.35;
-    const hubX = rcx - 8 * u, hubY = rcy + 3 * u;
-    const orbitRx = 22.5 * u, orbitRy = 17.5 * u;
-    const kx = hubX + Math.cos(ca) * orbitRx;
-    const ky = hubY + Math.sin(ca) * orbitRy;
-    const elbowCrankX = hubX + Math.cos(ca - 0.42) * (orbitRx * 0.56);
-    const elbowCrankY = hubY + Math.sin(ca - 0.42) * (orbitRy * 0.56);
-
-    if (this.phase === "reel" && !this.reducedMotion) {
-      ctx.save();
-      const span = slipping ? 1.25 : 1.55;
-      const startA = slipping ? ca : ca - span;
-      const endA = slipping ? ca + span : ca;
-      const arcG = ctx.createLinearGradient(hubX - orbitRx, hubY, hubX + orbitRx, hubY);
-      if (tension >= 0.72 || slipping) {
-        arcG.addColorStop(0, "rgba(255, 102, 56, 0.58)");
-        arcG.addColorStop(1, "rgba(255, 196, 118, 0.12)");
-      } else {
-        arcG.addColorStop(0, "rgba(255, 244, 190, 0.42)");
-        arcG.addColorStop(1, "rgba(166, 245, 206, 0.12)");
-      }
-      ctx.strokeStyle = arcG;
-      ctx.lineWidth = 5.0 * u;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      for (let sIdx = 0; sIdx <= 14; sIdx++) {
-        const a = startA + (endA - startA) * (sIdx / 14);
-        const px = hubX + Math.cos(a) * orbitRx;
-        const py = hubY + Math.sin(a) * orbitRy;
-        if (sIdx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#182028";
-    ctx.lineWidth = 5.2 * u;
-    ctx.beginPath();
-    ctx.moveTo(rcx, rcy); ctx.lineTo(elbowCrankX, elbowCrankY); ctx.lineTo(kx, ky);
-    ctx.stroke();
-    ctx.strokeStyle = themes.reel[1];
-    ctx.lineWidth = 3.0 * u;
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-    ctx.lineWidth = 0.95 * u;
-    ctx.stroke();
-
-    ctx.fillStyle = themes.ring;
-    ctx.strokeStyle = "#1a2028";
-    ctx.lineWidth = 1.15 * u;
-    ctx.beginPath(); ctx.arc(rcx, rcy, 4.1 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#262e38";
-    ctx.beginPath(); ctx.arc(rcx, rcy, 1.7 * u, 0, Math.PI * 2); ctx.fill();
-
-    const drawTKnob = () => {
-      ctx.save();
-      ctx.translate(kx, ky);
-      ctx.rotate(0.18 + Math.sin(ca) * 0.08);
-      const knobG = ctx.createLinearGradient(0, -5.2 * u, 0, 5.2 * u);
-      knobG.addColorStop(0, "#76543b");
-      knobG.addColorStop(0.48, "#3a281c");
-      knobG.addColorStop(1, "#1a130e");
-      ctx.fillStyle = knobG;
-      ctx.strokeStyle = "#1a1410";
-      ctx.lineWidth = 1.15 * u;
-      ctx.beginPath();
-      ctx.roundRect(-8.2 * u, -4.8 * u, 16.4 * u, 9.6 * u, 4.0 * u);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = themes.ring;
-      ctx.beginPath();
-      ctx.ellipse(-6.4 * u, 0, 1.3 * u, 3.2 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    };
-
-    if (!(this.phase === "reel" || this.catchFx)) {
-      drawTKnob();
-    } else {
-      // 9) 收杆/起鱼阶段: 居中纺车轮左侧 3× 手绘左手 + 复古腕表二段腕关节圆周摇轮!
-      const recoilX = slipping ? (-16 + Math.sin(this.t * 44) * 2.4) * u : 0;
-      const recoilY = slipping ? (10 + Math.cos(this.t * 48) * 2.4) * u : 0;
-      const hx = kx + recoilX;
-      const hy = ky + recoilY;
-
-      const baseLeftX = hubX - (compactView ? 128 : 186) * handScale;
-      const baseLeftY = Math.max(hy + (compactView ? 105 : 124) * handScale, this.h + 44);
-      const armFwdAng = Math.atan2(hy - baseLeftY, hx - baseLeftX);
-      const lHandAng = armFwdAng * 0.44 - 0.10 + Math.sin(ca) * 0.10;
-      const cosL = Math.cos(lHandAng), sinL = Math.sin(lHandAng);
-      const lWristX = hx + (-34.5 * cosL - 2.0 * sinL) * handScale;
-      const lWristY = hy + (-34.5 * sinL + 2.0 * cosL) * handScale;
-
-      if (typeof HandArt !== "undefined" && HandArt.drawLeftFront) {
-        if (!slipping) {
-          HandArt.drawLeftBack(ctx, hx, hy, lHandAng, handScale);
-          drawTKnob();
-          HandArt.drawSleeve(ctx, true, lWristX, lWristY, baseLeftX, baseLeftY, handScale);
-          HandArt.drawLeftFront(ctx, hx, hy, lHandAng, handScale, false);
-        } else {
-          drawTKnob();
-          if (!this.reducedMotion) {
-            ctx.strokeStyle = "rgba(255, 162, 92, 0.88)";
-            ctx.lineWidth = 1.6 * u;
-            ctx.beginPath();
-            ctx.arc(kx, ky, 13 * u, -2.5, -0.7);
-            ctx.stroke();
-          }
-          HandArt.drawSleeve(ctx, true, lWristX, lWristY, baseLeftX, baseLeftY, handScale);
-          HandArt.drawLeftFront(ctx, hx, hy, lHandAng, handScale, true);
-        }
-      } else {
-        drawTKnob();
-      }
-    }
-    ctx.restore();
   },
 };

@@ -1,0 +1,108 @@
+{
+  "checks": 29,
+  "errors": [],
+  "layouts": [
+    {
+      "width": 1440,
+      "height": 900,
+      "hud": {
+        "x": 45,
+        "y": 575.421875,
+        "width": 282,
+        "height": 199.578125,
+        "top": 575.421875,
+        "right": 327,
+        "bottom": 775,
+        "left": 45
+      },
+      "inside": true,
+      "separate": true,
+      "meters": true
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "hud": {
+        "x": 27,
+        "y": 134.515625,
+        "width": 232,
+        "height": 164.484375,
+        "top": 134.515625,
+        "right": 259,
+        "bottom": 299,
+        "left": 27
+      },
+      "inside": true,
+      "separate": true,
+      "meters": true
+    },
+    {
+      "width": 568,
+      "height": 320,
+      "hud": {
+        "x": 27,
+        "y": 117.953125,
+        "width": 210,
+        "height": 116.046875,
+        "top": 117.953125,
+        "right": 237,
+        "bottom": 234,
+        "left": 27
+      },
+      "inside": true,
+      "separate": true,
+      "meters": true
+    },
+    {
+      "width": 667,
+      "height": 375,
+      "hud": {
+        "x": 27,
+        "y": 119.515625,
+        "width": 214.15625,
+        "height": 164.484375,
+        "top": 119.515625,
+        "right": 241.15625,
+        "bottom": 284,
+        "left": 27
+      },
+      "inside": true,
+      "separate": true,
+      "meters": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "hud": {
+        "x": 91,
+        "y": 27,
+        "width": 164.484375,
+        "height": 232,
+        "top": 27,
+        "right": 255.484375,
+        "bottom": 259,
+        "left": 91
+      },
+      "inside": true,
+      "separate": true,
+      "meters": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "hud": {
+        "x": 86,
+        "y": 27,
+        "width": 116.046875,
+        "height": 210,
+        "top": 27,
+        "right": 202.046875,
+        "bottom": 237,
+        "left": 86
+      },
+      "inside": true,
+      "separate": true,
+      "meters": true
+    }
+  ]
+}

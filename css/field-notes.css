@@ -187,7 +187,13 @@ body.dialog-open { overflow: hidden; }
 .section-intro > .eyebrow { color: #a0b295; font-size: 8px; }
 .section-intro h1 { font: 400 clamp(23px, 2.5vw, 32px)/1.6 "Noto Serif SC", "Songti SC", "SimSun", serif; letter-spacing: 3px; margin-top: 12px; color: #e5ead6; }
 .section-intro p { color: #9ab093; font-size: 12px; margin-top: 8px; }
-.shop-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.shop-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.shop-line-section { grid-column: 1 / -1; }
+.line-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.line-row { min-height: 96px; }
+.line-swatch { flex: none; width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid rgba(195,218,196,.18); border-radius: 10px; background: radial-gradient(circle, rgba(248,242,220,.12), rgba(18,40,36,.5)); }
+.line-swatch i { display: block; width: 3px; height: 34px; border-radius: 3px; background: var(--line-color); box-shadow: 0 0 9px color-mix(in srgb, var(--line-color), transparent 36%); transform: rotate(12deg); }
+.line-swatch i:nth-child(2) { height: 43px; transform: rotate(-3deg); }.line-swatch i:nth-child(3) { height: 29px; transform: rotate(-14deg); }
 .shoprow { padding: 16px 18px; background: linear-gradient(135deg, #19362f, #132925); border-radius: 12px; gap: 15px; min-height: 116px; transition: border-color .2s, transform .2s, box-shadow .2s; }
 .shoprow:hover { border-color: rgba(190, 218, 192, .32); transform: translateY(-2px); }
 .shoprow.cur { border-color: #adc48e; background: linear-gradient(135deg, #274a37, #1b362b); box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(205, 232, 182, .14); }
@@ -221,7 +227,7 @@ body.dialog-open { overflow: hidden; }
   .reel-modes button { min-width: 62px; font-size: 10px; padding-inline: 6px; }
   .book-intro { padding: 26px; }.book-intro h1 { font-size: 31px; }.book-intro > .eyebrow { font-size: 7px; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-  .shop-columns { gap: 16px; }.equipment-art { width: 58px; height: 58px; }.shoprow { flex-wrap: wrap; }.shoprow .shopinfo { min-width: 145px; }
+  .shop-columns { gap: 16px; }.line-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }.equipment-art { width: 58px; height: 58px; }.shoprow { flex-wrap: wrap; }.shoprow .shopinfo { min-width: 145px; }
 }
 @media (max-width: 800px) {
   .gear, .nav-note { display: none; }.collection-pill { margin-left: auto; }.res { margin-left: 0; }.comfort-btn { font-size: 10px; width: 66px; }
@@ -251,7 +257,7 @@ body.dialog-open { overflow: hidden; }
   .collection-section { margin-top: 22px; }.collection-heading h2 { font-size: 20px; }.collection-heading .eyebrow { font-size: 6px; }.collection-heading > span { font-size: 9px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }.fcard { padding: 10px 10px 12px; border-radius: 8px; min-height: 199px; }.fc-number { font-size: 6px; letter-spacing: .7px; }.fc-state { font-size: 7px; padding-inline: 5px; }.fc-illustration { height: 125px; }.fish-art { height: 122px; max-width: 210px; }.fc-name { font-size: 14px; letter-spacing: .5px; }.fc-meta { font-size: 7px; margin-top: 4px; }.fc-rank { font-size: 7px; padding: 2px 5px; }.fc-caption { padding-top: 8px; gap: 3px; }.specimen-rule { bottom: 4px; }
   #specimenMask { padding: 14px; }#specimenCard { grid-template-columns: 1fr; max-height: calc(100svh - 28px); border-radius: 11px; }.specimen-art { min-height: 235px; padding: 30px 10px 27px; }.specimen-fish-art { height: 200px; max-width: 400px; }.specimen-art .plate-label { top: 18px; left: 18px; font-size: 7px; }.specimen-art-note { bottom: 16px; font-size: 8px; }.specimen-content { padding: 24px; }#specimenTitle { font-size: 29px; margin-top: 10px; }.specimen-stats { grid-template-columns: repeat(3, 1fr); gap: 7px; padding-block: 18px; }.specimen-stats b { font-size: 12px; }.specimen-stats span { font-size: 8px; }.specimen-hint { padding-block: 15px; font-size: 10px; }
-  .shop-columns, .achlist { grid-template-columns: 1fr; gap: 12px; }.shop-columns { gap: 0; }.shoprow { flex-wrap: nowrap; gap: 12px; padding: 14px 12px; min-height: 100px; }.shoprow .shopinfo { min-width: 0; }.equipment-art { width: 46px; height: 53px; }.shopinfo b { font-size: 13px; }.shopinfo span { font-size: 10px; }.tag { font-size: 9px; padding-inline: 8px; }button.buy { font-size: 10px; padding-inline: 11px; }.shop-note { font-size: 10px; line-height: 1.9; }.achrow { min-height: 98px; padding: 17px; }.section-intro { padding-top: 21px; }.section-intro h1 { font-size: 24px; letter-spacing: 1px; }.section-intro p { font-size: 11px; line-height: 1.8; }
+  .shop-columns, .achlist { grid-template-columns: 1fr; gap: 12px; }.shop-columns { gap: 0; }.shop-line-section { grid-column: auto; }.line-list { grid-template-columns: 1fr; }.line-swatch { width: 46px; height: 53px; }.shoprow { flex-wrap: nowrap; gap: 12px; padding: 14px 12px; min-height: 100px; }.shoprow .shopinfo { min-width: 0; }.equipment-art { width: 46px; height: 53px; }.shopinfo b { font-size: 13px; }.shopinfo span { font-size: 10px; }.tag { font-size: 9px; padding-inline: 8px; }button.buy { font-size: 10px; padding-inline: 11px; }.shop-note { font-size: 10px; line-height: 1.9; }.achrow { min-height: 98px; padding: 17px; }.section-intro { padding-top: 21px; }.section-intro h1 { font-size: 24px; letter-spacing: 1px; }.section-intro p { font-size: 11px; line-height: 1.8; }
   #titleOverlay { padding: 20px; }.title-card { padding: 25px 27px 22px; max-height: calc(100svh - 40px); }.title-name { font-size: 42px; }.title-logo { margin-block: 19px; }.title-sub { font-size: 11px; margin-top: 14px; }.title-fish-preview { height: 83px; }.title-edition { font-size: 7px; }.title-tips { font-size: 9px; line-height: 1.9; margin-top: 15px; }.title-card .bigbtn { min-height: 50px; }.title-second { min-height: 44px; font-size: 11px; }
   #resultCard { padding: 24px 21px 20px; }.r-fish-art { height: min(185px, 24svh); }.r-name { font-size: 28px; }
 }
@@ -426,4 +432,28 @@ button.buy.equip-bait:hover { background: #377056; }
   .letter-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
   .letter-boss-art { width: 100%; flex-direction: row; justify-content: space-between; padding: 6px 12px; }
   .letter-fish-img { width: 84px; height: 48px; }
+}
+
+/* Keep the water and right-hand grip clear of the fight instruments. */
+#fightbar { left: 20px; bottom: 20px; width: 330px; transform: none; animation: none; }
+#fightTrack { aspect-ratio: 460 / 244; }
+.arc-hud-pills { gap: 4px; flex-wrap: wrap; margin-bottom: -10px; }
+.arc-pill { padding: 4px 8px; font-size: 10px; }
+.center-pill { order: -1; max-width: none; width: 100%; justify-content: center; margin-bottom: 2px; background: transparent; border: 0; box-shadow: none; }
+#fightHint { white-space: normal; text-align: center; font-size: 10px; }
+.arc-foot { width: 100%; text-align: center; }
+#fightFish { width: 46px; height: 30px; }
+.fight-fish-art { width: 44px; height: 28px; }
+.reel-modes { flex-wrap: nowrap; }
+@media (max-width: 760px) {
+  #fightbar { left: 8px; bottom: 8px; width: min(210px, 61%); transform: none; }
+  .arc-pill { padding: 3px 5px; font-size: 9px; gap: 3px; }
+  .arc-hud-pills { margin-bottom: -7px; }
+  #fightName, .hum-badge { font-size: 9px; }
+  #fightHint { font-size: 9px; padding: 3px 6px; }
+  #fightFish { width: 36px; height: 24px; }
+  .fight-fish-art { width: 34px; height: 22px; }
+  .reel-modes button { min-width: 64px; }
+  #sceneWrap { min-height: 350px; }
+  #sceneWrap[data-phase="reel"] .scene-topline #statusTip { max-width: 88%; font-size: 10px; }
 }

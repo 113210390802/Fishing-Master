@@ -27,10 +27,12 @@ fs.mkdirSync(shots, { recursive: true });
   try {
     const page = await open();
     await page.screenshot({ path: path.join(shots, 'desktop-fishing.png') });
+    check(await page.evaluate(() => G.reelMode === 'realistic'), 'new players start in hold/release fishing mode');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'desktop has no horizontal overflow');
-    check(await page.locator('.bait-chip').count() === 5, 'waterside matched-bait quick bar shows all 5 baits');
+    check(await page.locator('.bait-chip').count() === 5, 'scene bait menu contains all 5 baits');
 
     // World Tour Map & Grandpa's Challenge Letters modal
+    await page.locator('#locationToggle').click();
     await page.locator('#openWorldMapBtn').click();
     check(await page.locator('#worldMask').isVisible(), 'World Tour flight map & Grandpa letters modal opens');
     check(await page.locator('.wmap-pin').count() === 7, 'World Tour map displays all 7 international fishing spots');
@@ -71,20 +73,33 @@ fs.mkdirSync(shots, { recursive: true });
     await page.locator('#bookOwned').selectOption('caught');
     check(await page.locator('[data-specimen]').count() === 0, 'uncollected previews never fabricate capture records');
 
-    // Tackle Shop (5 rods + 5 baits = 10) & Journal (13 medals)
+    // Tackle Shop: rods, bait and lines purchased with earned coins.
     await page.locator('[data-tab="shop"]').click();
-    check(await page.locator('.shoprow').count() === 10, 'all 5 World Tour rods and 5 matched baits are rendered');
+    check(await page.locator('.shoprow').count() === 15, 'all 5 rods, 5 baits and 5 fishing lines are rendered');
+    await page.evaluate(() => { S.coins = 1000; ui.refreshTop(S); ui.renderShop(S); });
+    await page.locator('[data-type="line"][data-idx="1"]').click();
+    check(await page.evaluate(() => S.lineLv === 1 && S.coins === 740 && loadSave().lineLv === 1), 'coin line purchase equips and persists without double charging');
+    check(await page.locator('.rod-endurance').nth(1).textContent() === '耐力 200+100 耐力', 'rod shop displays total endurance and upgrade gain');
+    await page.locator('[data-type="rod"][data-idx="1"]').click();
+    check(await page.evaluate(() => S.rodLv===1 && S.coins===290 && loadSave().rodLv===1), 'rod purchase equips and saves its endurance tier');
     await page.screenshot({ path: path.join(shots, 'desktop-shop.png') });
     await page.locator('[data-tab="ach"]').click();
     check(await page.locator('.achrow').count() === 13, 'all 13 World Master achievements are rendered');
 
-    // PC Cast + Strike + Horizontal Reeling
+    // PC cast, strike and hold/release combat without following the fish.
     await page.locator('[data-tab="fish"]').click();
     await page.keyboard.down('Space');
     await page.waitForFunction(() => G.power > .77);
     await page.keyboard.up('Space');
     await page.waitForFunction(() => G.state === 'wait');
     check(await page.evaluate(() => G.deep), 'PC keyboard power cast reaches deep water');
+    check(await page.evaluate(() => {
+      const tip=Scene.rodTip(),f=Scene.float;
+      const frame=TackleRig.diagnostics.framing;
+      return tip.bx-tip.x>frame.width*.6 && tip.by-tip.y>frame.height*.5
+        && f.x<Scene.w*.52 && f.y>Scene.horizonY && f.y<Scene.yOf(.45);
+    }), 'diagonal rod and distant landing keep the float in open water');
+    await page.screenshot({ path: path.join(shots, 'desktop-distant-float.png') });
     await page.evaluate(() => { G.target = FISHES.find(f => f.id === 'ayu'); });
     await page.waitForFunction(() => G.state === 'bite', null, { timeout: 12000 });
     check(await page.locator('#biteCountdown').isVisible(), 'bite window has visible countdown');
@@ -92,21 +107,22 @@ fs.mkdirSync(shots, { recursive: true });
     await page.locator('#actionBtn').dispatchEvent('pointerup', { pointerId: 7, isPrimary: true, button: 0, pointerType: 'mouse' });
     await page.waitForFunction(() => G.state === 'reel');
     const box = await page.locator('#fightTrack').boundingBox();
-    check(box.width > box.height * 1.4 && box.height > 150, 'circular arc fight gauge surrounds the upright rod');
+    check(box.width > box.height * 1.4 && box.height < 150 && box.x < 100, 'compact stamina meters sit to the left, clear of the rod and hands');
     check(
       await page.locator('#fishStamFill').isVisible()
       && await page.locator('#humanStamFill').isVisible()
       && await page.locator('#tensionFill').isVisible(),
-      'circular fish stamina, human stamina, and rod tension arcs are visible'
+      'fish strength, player endurance, and line tension meters are visible'
     );
-    const aim = await page.evaluate(() => G.reel.fishX);
-    await page.mouse.move(box.x + box.width * aim, box.y + box.height * .5);
+    check(await page.locator('#fightZone').count()===0 && await page.locator('#humanStamMeter').getAttribute('aria-valuemax')==='200', 'green zone removed and purchased endurance applied to live fight');
+    await page.mouse.move(box.x + box.width * .1, box.y + box.height * .5);
     await page.mouse.down();
-    let shotTaken = false;
+    let shotTaken = false, pressing = true;
     for (let i = 0; i < 400; i++) {
-      const x = await page.evaluate(() => G.state === 'reel' ? G.reel.fishX : null);
-      if (x === null) break;
-      await page.mouse.move(box.x + box.width * x, box.y + box.height * .5);
+      const tension = await page.evaluate(() => G.state === 'reel' ? G.reel.tension : null);
+      if (tension === null) break;
+      if (tension>.72 && pressing) { await page.mouse.up(); pressing=false; }
+      else if (tension<.25 && !pressing) { await page.mouse.down(); pressing=true; }
       if (!shotTaken && i === 10) {
         await page.screenshot({ path: path.join(shots, 'desktop-reeling.png') });
         shotTaken = true;
@@ -114,7 +130,7 @@ fs.mkdirSync(shots, { recursive: true });
       await page.waitForTimeout(22);
     }
     await page.mouse.up();
-    check(await page.evaluate(() => G.state === 'result'), 'PC horizontal pointer dragging lands Ayu sweetfish');
+    check(await page.evaluate(() => G.state === 'result'), 'PC hold/release at a fixed position lands Ayu sweetfish');
     await page.locator('#resultOk').waitFor({ state: 'visible', timeout: 8000 });
     await page.screenshot({ path: path.join(shots, 'catch-result.png') });
     await page.locator('#resultOk').press('Enter');
@@ -133,13 +149,14 @@ fs.mkdirSync(shots, { recursive: true });
     await page.context().close();
 
     // Mobile 390x844 Full Touch Compatibility Check (Cast + Touch Canvas Drag Reeling + World Map)
-    const mobile = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-    check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '390px mobile fishing has no horizontal overflow');
+    const mobile = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth && Scene.w>Scene.h), 'landscape mobile fishing has no horizontal overflow');
     await mobile.screenshot({ path: path.join(shots, 'mobile-fishing.png'), fullPage: false });
 
+    await mobile.locator('#locationToggle').tap();
     await mobile.locator('#openWorldMapBtn').tap();
     check(await mobile.locator('#worldMask').isVisible(), 'mobile tap opens World Tour map & letters');
-    check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '390px mobile World Tour map has no horizontal overflow');
+    check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'landscape mobile World Tour map has no horizontal overflow');
     await mobile.screenshot({ path: path.join(shots, 'mobile-world-map.png'), fullPage: false });
     await mobile.locator('.world-close').tap();
 
@@ -159,20 +176,18 @@ fs.mkdirSync(shots, { recursive: true });
     await mobile.waitForFunction(() => G.state === 'reel');
     const cBox = await mobile.locator('#sceneCanvas').boundingBox();
     const tBox = await mobile.locator('#fightTrack').boundingBox();
-    check(tBox.width > tBox.height * 1.4 && tBox.height > 130, 'mobile circular arc fight gauge preserves full arc aspect ratio');
-    const startAim = await mobile.evaluate(() => G.reel.fishX);
+    check(tBox.width > tBox.height * 1.4 && tBox.width <= 232, 'mobile stamina meters leave space for the hands');
+    const reelPoint = { x: cBox.x + cBox.width * .4, y: cBox.y + cBox.height * .45 };
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
-      touchPoints: [{ x: tBox.x + tBox.width * startAim, y: cBox.y + cBox.height * 0.45 }],
+      touchPoints: [reelPoint],
     });
-    let mobileShot = false;
+    let mobileShot = false, touching = true;
     for (let i = 0; i < 320; i++) {
-      const x = await mobile.evaluate(() => G.state === 'reel' ? G.reel.fishX : null);
-      if (x === null) break;
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{ x: tBox.x + tBox.width * x, y: cBox.y + cBox.height * 0.45 }],
-      });
+      const tension = await mobile.evaluate(() => G.state === 'reel' ? G.reel.tension : null);
+      if (tension === null) break;
+      if (tension>.72 && touching) { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); touching=false; }
+      else if (tension<.25 && !touching) { await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[reelPoint]}); touching=true; }
       if (!mobileShot && i === 10) {
         await mobile.screenshot({ path: path.join(shots, 'mobile-reeling.png') });
         mobileShot = true;
@@ -180,7 +195,7 @@ fs.mkdirSync(shots, { recursive: true });
       await mobile.waitForTimeout(22);
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    check(await mobile.evaluate(() => G.state === 'result'), 'mobile touch horizontal slide on scene canvas lands fish');
+    check(await mobile.evaluate(() => G.state === 'result'), 'mobile hold/release without dragging lands fish');
     await mobile.context().close();
 
     for (const width of [320, 768, 1920]) {

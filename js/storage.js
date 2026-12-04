@@ -7,6 +7,7 @@ function defaultSave() {
   return {
     coins: 0,
     rodLv: 0,
+    lineLv: 0,
     baitLv: 0,
     curBait: 0,               // 当前挂钩鱼饵索引(0..4)
     ownedBaits: { 0: true },  // 已解锁进饵盒的鱼饵
@@ -38,7 +39,10 @@ function normalizeSave(s) {
     s.curLoc = "shimanto";
   }
   if (typeof RODS !== "undefined") {
-    s.rodLv = Math.max(0, Math.min(RODS.length - 1, s.rodLv || 0));
+    s.rodLv = Math.max(0, Math.min(RODS.length - 1, Number.isFinite(s.rodLv) ? Math.floor(s.rodLv) : 0));
+  }
+  if (typeof LINES !== "undefined") {
+    s.lineLv = Math.max(0, Math.min(LINES.length - 1, Number.isFinite(s.lineLv) ? Math.floor(s.lineLv) : 0));
   }
   s.ownedBaits = Object.assign({ 0: true }, s.ownedBaits || {});
   for (let i = 0; i <= (s.baitLv || 0); i++) s.ownedBaits[i] = true;

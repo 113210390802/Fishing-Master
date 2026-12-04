@@ -9,102 +9,70 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎣%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/field-notes.css">
+<link rel="stylesheet" href="css/game-hud.css">
 </head>
 <body>
+<div id="gameShell">
 <div id="app">
   <header id="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">◒</span><span>钓鱼大师<span class="brand-sub">WORLD TOUR · 挑战世界篇</span></span></div>
-    <div class="gear" id="gearText" title="当前装备与称号"></div>
-    <button id="collectionBtn" class="collection-pill" type="button" title="打开世界鱼类图鉴"><span aria-hidden="true">◈</span><span><b id="collectionCount">0 / 56</b><small>世界图鉴</small></span></button>
-    <div class="res" title="可用金币"><span class="coin-ico" aria-hidden="true">◉</span><span id="coinText">0</span><span class="res-label">金币</span></div>
-    <div class="topbar-tools" aria-label="体验设置">
-      <button id="reduceMotionBtn" class="iconbtn comfort-btn" type="button" title="镜头舒适模式：减少晃动" aria-label="镜头舒适模式" aria-pressed="false">镜头舒适</button>
-      <button id="fullscreenBtn" class="iconbtn" type="button" title="切换全屏" aria-label="切换全屏">⛶</button>
-      <button id="muteBtn" class="iconbtn" type="button" title="音效开关 (M)" aria-label="切换音效">🔊</button>
-    </div>
-  </header>
+    <div class="brand" title="钓鱼大师"><span class="brand-mark" aria-hidden="true">◒</span><span class="brand-name">钓鱼大师</span></div>
   <nav id="tabs" aria-label="主要导航">
-    <button class="tab active" data-tab="fish" aria-current="page"><span class="tab-index" aria-hidden="true">01</span>世界巡钓</button>
-    <button class="tab" data-tab="book"><span class="tab-index" aria-hidden="true">02</span>世界图鉴</button>
-    <button class="tab" data-tab="shop"><span class="tab-index" aria-hidden="true">03</span>钓具名铺</button>
-    <button class="tab" data-tab="ach"><span class="tab-index" aria-hidden="true">04</span>大师手记</button>
-    <span class="nav-note" id="rankBadgeNav">称号 · 见习钓手</span>
+    <button class="tab active" data-tab="fish" aria-current="page">垂钓</button>
+    <button class="tab" data-tab="book">图鉴</button>
+    <button class="tab" data-tab="shop">钓具</button>
+    <button class="tab" data-tab="ach">手记</button>
   </nav>
+    <div class="res" title="可用金币" aria-label="可用金币"><span class="coin-ico" aria-hidden="true">◉</span><span id="coinText">0</span></div>
+  </header>
   <main id="views">
     <section id="view-fish" class="view active" aria-label="第一人称世界垂钓">
-      <div class="location-row">
-        <button id="openWorldMapBtn" class="world-map-btn" type="button" title="打开世界巡回地图与爷爷的挑战信件 (W)">
-          <span aria-hidden="true">🌍</span><span>世界航线 · 来信</span><b id="letterBadge" class="letter-badge hidden">1</b>
-        </button>
-        <div id="locbar" aria-label="选择世界钓场"></div>
-        <div class="reel-modes" role="group" aria-label="收线模式">
-          <button type="button" data-reel-mode="guided" aria-pressed="true" title="左右拖动绿色区域追随鱼的位置（支持触屏滑动场景或溜鱼条）">轻松拖动</button>
-          <button type="button" data-reel-mode="classic" aria-pressed="false" title="按住向右拉，松开向左放">经典控竿</button>
-        </div>
-      </div>
-      <div class="tackle-strip" aria-label="对口鱼饵快切与红鱼线索">
-        <span class="tackle-label">对口饵盒</span>
-        <div id="baitBar" role="group" aria-label="切换当前鱼饵"></div>
-        <button id="bossClueChip" class="boss-clue-chip" type="button" title="点击查看爷爷的红鱼挑战信件"></button>
-      </div>
       <div id="sceneWrap" data-phase="idle">
         <canvas id="sceneCanvas" aria-label="第一人称钓鱼场景"></canvas>
-        <div class="scene-topline"><div id="comboBadge" class="hidden"></div><div id="statusTip" role="status" aria-live="polite">按住蓄力，松手抛出</div><div id="weatherChip" class="hidden" title=""></div></div>
-        <div id="biteCountdown" class="hidden" aria-hidden="true"><span>鱼上钩了</span><i><b id="biteCountdownFill"></b></i><small>现在提竿 !</small></div>
-        <div class="spot-label"><span class="eyebrow"><span class="live-dot"></span> WORLD TOUR LIVE</span><strong id="spotName">日本·四万十川</strong><p id="spotDescription">樱瓣随清流轻淌，香鱼与幻之樱鳟王潜游在碧波深处。</p></div>
-        <div class="scene-caption" aria-hidden="true">FISHING MASTER : WORLD TOUR <span class="scene-caption-line"></span> 挑战世界篇</div>
-        <div id="chargeWrap" class="hidden"><div class="charge-head"><span class="charge-label">松手，抛向水面</span><b id="chargeAmount">0<small>%</small></b></div><div id="chargeBar"><div id="chargeFill"></div><div class="charge-deep"></div></div><div class="charge-tip"><span>近岸区</span><span>金色区 ≥72% · 深水红鱼区</span></div></div>
-        <div id="fightbar" class="hidden" aria-label="鱼竿圆弧搏鱼仪表">
-          <div class="arc-hud-pills">
-            <div class="arc-pill fish-pill"><span>🐟 鱼力</span><b id="fishStamAmount">100%</b></div>
-            <div class="arc-pill center-pill"><span id="fightName"></span><small class="hum-badge">💪 <b id="humanStamAmount">100%</b></small></div>
-            <div class="arc-pill tension-pill"><span>⚡ 张力</span><b id="tensionAmount">16%</b></div>
+        <div class="scene-toolbar">
+          <div class="scene-place">
+            <button id="locationToggle" class="hud-button location-toggle" type="button" data-scene-menu="location" aria-controls="locationMenu" aria-expanded="false" aria-label="切换钓场" title="切换钓场">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg><span id="currentLocation">四万十川</span><span class="hud-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div id="weatherChip" class="hidden" title=""></div>
           </div>
-          <div id="fightTrack" aria-label="沿圆弧左右拖动绿色弧区锁住鱼，防张力爆表拉爆鱼竿或切线">
-            <svg class="arc-svg" viewBox="0 0 460 244" aria-hidden="true">
-              <defs>
-                <linearGradient id="fishArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#e35b44"/>
-                  <stop offset="55%" stop-color="#f5a54c"/>
-                  <stop offset="100%" stop-color="#ffe184"/>
-                </linearGradient>
-                <linearGradient id="tensArcGrad" x1="100%" y1="100%" x2="0%" y2="0%">
-                  <stop offset="0%" stop-color="#5cd49c"/>
-                  <stop offset="52%" stop-color="#f6c458"/>
-                  <stop offset="82%" stop-color="#ff6e3a"/>
-                  <stop offset="100%" stop-color="#ff2e2e"/>
-                </linearGradient>
-                <linearGradient id="zoneArcGrad" x1="0%" y1="50%" x2="100%" y2="50%">
-                  <stop offset="0%" stop-color="#58b98a"/>
-                  <stop offset="50%" stop-color="#a8f5c4"/>
-                  <stop offset="100%" stop-color="#58b98a"/>
-                </linearGradient>
-              </defs>
-              <!-- 左外弧：🐟 鱼的力气 (100% -> 0% 耗尽上岸) -->
-              <path class="arc-bg-outer" d="M 48.3 170.5 A 190 190 0 0 1 213.4 36.7"/>
-              <path id="fishStamFill" class="arc-fill-fish" pathLength="100" d="M 48.3 170.5 A 190 190 0 0 1 213.4 36.7"/>
-              <!-- 右外弧：⚡ 竿线张力 (0% -> 100% 满格拉爆鱼竿或切线!) -->
-              <path class="arc-bg-outer" d="M 411.7 170.5 A 190 190 0 0 0 246.6 36.7"/>
-              <path id="tensionFill" class="arc-fill-tension" pathLength="100" d="M 411.7 170.5 A 190 190 0 0 0 246.6 36.7"/>
-              <!-- 主中弧：圆弧溜鱼控制轨 + 绿区控鱼弧 + 张力连线 -->
-              <path class="arc-track-bg" d="M 79.7 177.2 A 158 158 0 0 1 380.3 177.2"/>
-              <path class="arc-track-ticks" d="M 79.7 177.2 A 158 158 0 0 1 380.3 177.2"/>
-              <path id="fightZone" class="arc-zone" pathLength="100" d="M 79.7 177.2 A 158 158 0 0 1 380.3 177.2"/>
-              <path id="fightTension" class="arc-tug" pathLength="100" d="M 79.7 177.2 A 158 158 0 0 1 380.3 177.2"/>
-              <!-- 内细弧：💪 人的力气 -->
-              <path class="arc-bg-inner" d="M 115.7 160.0 A 132 132 0 0 1 344.3 160.0"/>
-              <path id="humanStamFill" class="arc-fill-human" pathLength="100" d="M 115.7 160.0 A 132 132 0 0 1 344.3 160.0"/>
-            </svg>
-            <span class="arc-end arc-left" aria-hidden="true">← 左控</span>
-            <span class="arc-end arc-right" aria-hidden="true">右控 →</span>
-            <div id="fightFish"></div>
+          <div class="scene-tools">
+            <button id="baitToggle" class="hud-button" type="button" data-scene-menu="bait" aria-controls="baitMenu" aria-expanded="false" aria-label="切换鱼饵" title="切换鱼饵"><span id="currentBaitIcon" aria-hidden="true">🪱</span><span class="hud-chevron" aria-hidden="true">⌄</span></button>
+            <button id="settingsToggle" class="hud-button" type="button" data-scene-menu="settings" aria-controls="settingsMenu" aria-expanded="false" aria-label="垂钓设置" title="垂钓设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7m6 0h3M4 17h3m6 0h7"/><circle cx="14" cy="7" r="3"/><circle cx="10" cy="17" r="3"/></svg></button>
+            <button id="fullscreenBtn" class="hud-button" type="button" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
           </div>
-          <div class="arc-foot"><span id="fightHint"></span></div>
         </div>
+        <button id="sceneMenuDismiss" class="scene-menu-dismiss hidden" type="button" aria-label="关闭菜单" tabindex="-1"></button>
+        <div id="locationMenu" class="scene-menu hidden" role="dialog" aria-labelledby="locationMenuTitle">
+          <div class="scene-menu-head"><strong id="locationMenuTitle">切换钓场</strong><div class="menu-head-actions"><button id="openWorldMapBtn" class="menu-link" type="button" title="世界地图与挑战信件 (W)">世界地图 ↗<b id="letterBadge" class="letter-badge hidden">1</b></button><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭钓场菜单">×</button></div></div>
+          <div id="locbar" aria-label="选择世界钓场"></div>
+          <button id="bossClueChip" class="boss-clue-chip" type="button" title="查看红鱼挑战"></button>
+        </div>
+        <div id="baitMenu" class="scene-menu hidden" role="dialog" aria-labelledby="baitMenuTitle">
+          <div class="scene-menu-head"><strong id="baitMenuTitle">鱼饵</strong><div class="menu-head-actions"><span id="currentBaitName">红蚯蚓</span><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭鱼饵菜单">×</button></div></div>
+          <div id="baitBar" role="group" aria-label="切换当前鱼饵"></div>
+          <p class="menu-note" id="baitMenuNote">选择鱼饵，未拥有的可用金币购买。</p>
+        </div>
+        <div id="settingsMenu" class="scene-menu hidden" role="dialog" aria-labelledby="settingsMenuTitle">
+          <div class="scene-menu-head"><strong id="settingsMenuTitle">垂钓设置</strong><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭垂钓设置">×</button></div>
+          <div class="setting-row"><span>减少镜头晃动</span><button id="reduceMotionBtn" class="setting-toggle" type="button" aria-label="镜头舒适模式" aria-pressed="false"><span class="toggle-track" aria-hidden="true"></span></button></div>
+          <div class="setting-row"><span>音效</span><button id="muteBtn" class="hud-button" type="button" title="音效开关 (M)" aria-label="切换音效" aria-pressed="true">🔊</button></div>
+          <p class="menu-note">空格抛竿 / 收线 · 方向键控竿</p>
+        </div>
+        <div class="scene-topline"><div id="comboBadge" class="hidden"></div><div id="statusTip" role="status" aria-live="polite">按住蓄力，松手抛出</div></div>
+        <div id="biteCountdown" class="hidden" aria-hidden="true"><span>鱼上钩了</span><i><b id="biteCountdownFill"></b></i><small>现在提竿 !</small></div>
+        <div id="chargeWrap" class="hidden"><div class="charge-head"><span class="charge-label">松手，抛向水面</span><b id="chargeAmount">0<small>%</small></b></div><div id="chargeBar"><div id="chargeFill"></div><div class="charge-deep"></div></div><div class="charge-tip"><span>近岸区</span><span>金色区 ≥72% · 深水红鱼区</span></div></div>
+        <div id="fightbar" class="stamina-hud hidden" aria-label="搏鱼状态">
+          <div class="stamina-heading"><div id="fightFish" aria-hidden="true"></div><div><strong id="fightName"></strong><small id="fightMeta"></small></div></div>
+          <div id="fightTrack" aria-label="按住收线消耗鱼力，松手降低张力">
+            <div class="stamina-row fish-energy"><div class="stamina-label"><span>鱼的力气</span><b id="fishStamAmount">0 / 0</b></div><div id="fishStamMeter" class="stamina-meter" role="meter" aria-label="鱼的力气，耗尽后钓获" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="fishStamFill"></i></div></div>
+            <div class="stamina-row angler-energy"><div class="stamina-label"><span>我的耐力</span><b id="humanStamAmount">0 / 0</b></div><div id="humanStamMeter" class="stamina-meter" role="meter" aria-label="我的耐力，耗尽会跑鱼" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="humanStamFill"></i></div></div>
+            <div class="stamina-row line-tension"><div class="stamina-label"><span>鱼线张力</span><b id="tensionAmount">16%</b></div><div id="tensionMeter" class="stamina-meter" role="meter" aria-label="鱼线张力，满格会断竿或断线" aria-valuemin="0" aria-valuemax="100" aria-valuenow="16"><i id="tensionFill"></i><span class="tension-limit" aria-hidden="true"></span></div></div>
+          </div>
+          <div id="fightHint"></div>
+        </div>
+        <div class="scene-action"><button id="actionBtn" type="button" aria-describedby="actionHint"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m5 27 17-20m-14 17 4 3M22 7l4 2v11a4 4 0 0 1-8 0v-2m0 0 3 3"/></svg><span><strong id="actionLabel">抛竿</strong><small id="actionHint">按住蓄力</small></span></button></div>
         <div id="pauseOverlay" class="hidden" role="status" aria-live="polite"><div class="pause-card"><span class="pause-symbol" aria-hidden="true">Ⅱ</span><div id="pauseTitle">垂钓已暂停</div><p id="pauseMessage">回到水边，继续这一竿。</p></div></div>
       </div>
-      <div class="cast-console"><div class="cast-instructions"><span class="eyebrow" id="castEyebrow">世界巡回从这一竿开始</span><strong id="castTitle">按住蓄力，松手抛出</strong><p id="castDescription">搭配对口鱼饵抛入 ≥72% 金色深水区，挑战各地悬赏红鱼 BOSS。</p></div><div class="cast-action"><button id="actionBtn" type="button" aria-describedby="controlHint">按住抛竿</button><div id="controlHint" class="control-hint">触屏 / 鼠标按住 <span>或</span> <kbd>Space</kbd> · 换饵 <kbd>1</kbd>-<kbd>5</kbd></div></div></div>
-      <div class="fishing-steps" aria-label="垂钓四步"><div data-step="cast" class="current"><b>01</b><span>选饵远投<small>对口鱼饵+深水区</small></span></div><i></i><div data-step="wait"><b>02</b><span>观察水影<small>未录金影/红鱼巨影</small></span></div><i></i><div data-step="bite"><b>03</b><span>及时提竿<small>看到 ! 立即按下</small></span></div><i></i><div data-step="reel"><b>04</b><span>手摇溜鱼<small>横向耗尽 🐟 力气</small></span></div></div>
     </section>
     <section id="view-book" class="view" aria-label="世界图鉴"></section>
     <section id="view-shop" class="view" aria-label="钓具名铺"></section>
@@ -114,12 +82,11 @@
   <div id="specimenMask" class="hidden"><div id="specimenCard" role="dialog" aria-modal="true" aria-labelledby="specimenTitle" tabindex="-1"></div></div>
   <div id="worldMask" class="hidden"><div id="worldCard" role="dialog" aria-modal="true" aria-labelledby="worldModalTitle" tabindex="-1"></div></div>
   <div id="toastWrap" role="status" aria-live="polite"></div>
-  <footer class="app-footer"><span>FISHING MASTER : WORLD TOUR <span class="edition-label">挑战世界篇 · PC &amp; MOBILE</span></span><span>从四万十川到海底龙宫，钓遍七大洋。</span></footer>
 </div>
 <div id="titleOverlay">
-  <div class="title-card"><div class="title-edition"><span></span> WORLD TOUR EDITION · 挑战世界篇</div><div class="title-logo" aria-hidden="true">◒</div><div class="title-kicker">跨越七大洲际水域的传奇远征</div><h1 class="title-name">钓鱼大师<span>挑战世界篇 · WORLD TOUR</span></h1><div class="title-sub">从四万十川的绯红樱鳟，到亚马逊的巨骨舌鱼，<br>再到开普敦三亿年的腔棘鱼与梦幻海底龙宫。</div><div id="titleFishPreview" class="title-fish-preview" aria-hidden="true"></div><button id="titleStart" class="bigbtn" type="button">启程挑战世界 <span aria-hidden="true">↗</span></button><button id="titleBook" class="title-second" type="button">翻阅世界鱼类图鉴 <span aria-hidden="true">→</span></button><div class="title-tips">七大跨国钓场 · 四十八种世界名鱼 · 七大悬赏红鱼BOSS<span>PC 键鼠 &amp; 手机单手触控全面兼容</span></div><div class="title-save" id="titleSaveInfo"></div></div>
-  <div class="title-scene-note" aria-hidden="true"><span class="live-dot"></span> AIM FOR THE WORLD MASTER!<small>对口鱼饵 · 爷爷挑战信 · 横向拔河手摇收竿</small></div>
+  <div class="title-card"><div class="title-logo" aria-hidden="true">◒</div><h1 class="title-name">钓鱼大师<span>WORLD TOUR</span></h1><div id="titleFishPreview" class="title-fish-preview" aria-hidden="true"></div><button id="titleStart" class="bigbtn" type="button">开始垂钓 <span aria-hidden="true">↗</span></button><button id="titleBook" class="title-second" type="button">查看图鉴 <span aria-hidden="true">→</span></button><div class="title-save" id="titleSaveInfo"></div></div>
 </div>
-<script src="js/data.js"></script><script src="js/art-bundle.js"></script><script src="js/fish-art.js"></script><script src="js/hand-art.js"></script><script src="js/audio.js"></script><script src="js/scene.js"></script><script src="js/storage.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script><script src="js/main.js"></script>
+</div>
+<script src="js/viewport.js"></script><script src="js/data.js"></script><script src="js/art-bundle.js"></script><script src="js/fish-art.js"></script><script src="assets/vendor/three.min.js"></script><script src="js/angler-assets.js"></script><script src="js/tackle-rig.js"></script><script src="js/audio.js"></script><script src="js/scene.js"></script><script src="js/storage.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script><script src="js/main.js"></script>
 </body>
 </html>

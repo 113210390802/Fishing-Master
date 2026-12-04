@@ -14,6 +14,7 @@ function defaultSave() {
     curLoc: "shimanto",
     unlocked: { shimanto: true },
     letters: {},              // 已领取奖励的爷爷挑战信件 id -> true
+    collectionRewards: {},    // 水域收集里程碑 loc:count -> true；旧档可领取新奖励
     rankTitle: "见习钓手",
     fish: {},                 // 鱼图鉴 id -> { n: 捕获次数, maxW: 最重记录 }
     junk: {},                 // 遗物柜 id -> { n: 捡到次数 }
@@ -51,6 +52,7 @@ function normalizeSave(s) {
     if (!s.ownedBaits[s.curBait]) s.curBait = s.baitLv;
   }
   s.letters = s.letters || {};
+  s.collectionRewards = s.collectionRewards && typeof s.collectionRewards === "object" && !Array.isArray(s.collectionRewards) ? s.collectionRewards : {};
   s.rankTitle = s.rankTitle || "见习钓手";
   return s;
 }

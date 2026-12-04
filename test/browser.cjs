@@ -42,9 +42,9 @@ fs.mkdirSync(shots, { recursive: true });
     await page.keyboard.press('Escape');
     check(await page.locator('#worldMask').isHidden() && await page.evaluate(() => !G.paused), 'Escape closes World Tour map and resumes fishing');
 
-    // World Ichthyology Collection (56 items)
+    // World collection mounts one bounded page at a time.
     await page.locator('[data-tab="book"]').click();
-    check(await page.locator('[data-specimen]').count() === 56, 'all 56 World Tour species & relics show illustrations');
+    check(await page.locator('[data-specimen]').count() === 50 && await page.locator('#bookResultCount').textContent().then(s=>s.includes('358')), '358-entry collection renders 50 cards per page');
     check(await page.evaluate(() => G.paused), 'collection pauses the current fishing session');
     await page.screenshot({ path: path.join(shots, 'desktop-collection.png') });
 
@@ -66,10 +66,10 @@ fs.mkdirSync(shots, { recursive: true });
     await page.locator('#bookRank').selectOption('BOSS');
     check(await page.locator('[data-specimen]').count() === 7, 'BOSS rank filter returns all 7 regional Red Boss fish');
     await page.locator('#bookRank').selectOption('SSR');
-    check(await page.locator('[data-specimen]').count() === await page.evaluate(() => FISHES.filter(f => f.rarity === 'SSR').length), 'SSR rarity filter returns correct species');
+    check(await page.locator('[data-specimen]').count() === await page.evaluate(() => Math.min(50,FISHES.filter(f => f.rarity === 'SSR').length)), 'SSR rarity filter renders a bounded page');
     await page.locator('#bookRank').selectOption('all');
     await page.locator('[data-habitat="amazon"]').click();
-    check(await page.locator('[data-specimen]').count() === await page.evaluate(() => [...FISHES, ...JUNKS].filter(f => f.loc === 'amazon' || f.loc === 'all').length), 'Amazon habitat filter includes global treasures');
+    check(await page.locator('[data-specimen]').count() === 50, 'Amazon habitat has 50 species; relics have their own filter');
     await page.locator('#bookOwned').selectOption('caught');
     check(await page.locator('[data-specimen]').count() === 0, 'uncollected previews never fabricate capture records');
 

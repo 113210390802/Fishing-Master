@@ -66,7 +66,7 @@ function installHost() {
   const { buildMapp, sdkPack } = await import(pathToFileURL(path.join(root, "tools/build-mapp.mjs")));
   const build = await buildMapp();
   check(build.manifest.id === "", "release build never invents an application ID");
-  check(build.report.images === 65 && build.report.uncompressedBytes < 8 * 1024 ** 2, "all runtime art is extracted within package limits");
+  check(build.report.images >= 367 && build.report.uncompressedBytes < 20 * 1024 ** 2, "expanded runtime art is extracted within the 20 MiB project budget");
   check(!/data:image\//.test(build.files["app.js"]), "runtime entry has no embedded image data");
   const pack = await sdkPack();
   const output = path.join(root, ".test-artifacts/mapp");
@@ -115,7 +115,7 @@ function installHost() {
   try {
     const desktop = await openCase("desktop");
     const page = desktop.page;
-    check(await page.evaluate(() => __host.readyWhileLoading && __host.reads.length === 67), "loading screen releases host before asynchronous asset loads");
+    check(await page.evaluate(expected => __host.readyWhileLoading && __host.reads.length === expected,build.report.images+2), "loading screen releases host before asynchronous asset loads");
     await page.waitForFunction(() => document.getElementById("coinText").textContent === "4,000");
     check(await page.locator("#coinText").textContent() === "4,000", "slow platform storage restores coins before title controls unlock");
     await enter(page);

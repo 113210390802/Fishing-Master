@@ -109,18 +109,27 @@ function rollCatch(locId, deep, weather, baitOverride) {
   const bIdx = Number.isFinite(baitOverride) ? baitOverride : (S.curBait ?? S.baitLv ?? 0);
   const activeBait = BAITS[bIdx]?.id || "worm";
 
-  // 对口鱼饵大幅提升对应目标鱼与悬赏红鱼 BOSS 咬钩权重!
-  const weights = cands.map((f) => {
-    const match = f.prefBait === activeBait;
-    if (f.boss) return (match && deep) ? 4.5 : (match || deep) ? 1.5 : 0.42;
-    return match ? 2.8 : 1.0;
-  });
+  // Boss keeps a fixed share of SSR encounters as the collection grows.
+  // Matched bait + deep water: 32%; either one: 10%; neither: 2% (within SSR).
+  const boss = cands.find(f => f.boss);
+  if (boss) {
+    const matched = boss.prefBait === activeBait;
+    if (Math.random() < (matched && deep ? .32 : matched || deep ? .10 : .02)) return boss;
+    cands = cands.filter(f => !f.boss);
+    if (!cands.length) return boss;
+  }
+  const weights = cands.map(f => fishEncounterWeight(f,activeBait,deep,weather));
   let pick = Math.random() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < cands.length; i++) {
     pick -= weights[i];
     if (pick <= 0) return cands[i];
   }
   return cands[cands.length - 1];
+}
+
+function fishEncounterWeight(fish,bait,deep,weather) {
+  const waterMatch = fish.water === "both" || (fish.water === "deep") === !!deep;
+  return (fish.prefBait === bait ? 2.8 : 1) * (waterMatch ? 2.4 : .65) * (fish.weather === weather ? 1.7 : 1);
 }
 
 /* ---------- 天气 ---------- */
@@ -301,7 +310,7 @@ function premature() {
 function rollSnagCatch(locId, roll = Math.random()) {
   if (roll >= SNAG_CHANCE) return null;
   // Accidental contact can snag a local fish, but cannot bypass the boss/bait encounter rules.
-  const pool = locFishAll(locId).filter(f => !f.boss && !NO_TAIL_SNAG.has(f.id));
+  const pool = locFishAll(locId).filter(f => !f.boss && !f.noTailSnag && !NO_TAIL_SNAG.has(f.id));
   const weights = pool.map(f => ({N:8,R:3,SR:1,SSR:.2}[f.rarity] || 0));
   let pick = Math.random() * weights.reduce((a,b) => a+b,0);
   for (let i=0; i<pool.length; i++) { pick -= weights[i]; if (pick <= 0) return pool[i]; }
@@ -650,6 +659,21 @@ function gameConfirmResult(p) {
 }
 
 /* ---------- 成就 ---------- */
+function claimCollectionReward(loc,target) {
+  if (!COLLECTION_STEPS.includes(target) || !LOCATIONS.some(l=>l.id===loc)) return false;
+  const key = collectionMilestoneKey(loc,target);
+  if (S.collectionRewards[key] || fishCollectionCount(S,loc) < target) return false;
+  S.collectionRewards[key] = true;
+  const amount = collectionReward(loc,target);
+  S.coins += amount;
+  S.totals.coinsEarned += amount;
+  saveNow(S);
+  ui.refreshTop(S);
+  ui.toast("水域收集 " + target + " 种 · 奖励 +" + amount + " 金币");
+  checkAchievements();
+  return true;
+}
+
 function checkAchievements() {
   let changed = false;
   ACHIEVEMENTS.forEach((a) => {

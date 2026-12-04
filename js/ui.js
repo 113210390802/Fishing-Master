@@ -8,7 +8,7 @@ function uiEscape(value) {
 }
 function uiFishImage(item, className, alt, options) {
   const src = (typeof FishArt !== "undefined" && FishArt.image(item, options || { width: 520, height: 340 })) || "";
-  return '<img class="' + uiEscape(className) + '" src="' + uiEscape(src) + '" alt="' + uiEscape(alt) + '" draggable="false">';
+  return '<img class="' + uiEscape(className) + '" src="' + uiEscape(src) + '" alt="' + uiEscape(alt) + '" draggable="false" decoding="async"' + (className === "fish-art" ? ' loading="lazy"' : '') + '>';
 }
 function baitById(baitId) {
   return BAITS.find((b) => b.id === baitId) || BAITS[0];
@@ -461,6 +461,8 @@ const ui = {
         };
       }
       btn.disabled = G.state !== STATE.IDLE;
+      const targets = locFishAll(save.curLoc).filter(f=>f.prefBait===b.id);
+      btn.title += " · 本水域对口 " + targets.length + " 种，待发现 " + targets.filter(f=>!save.fish[f.id]?.n).length + " 种";
       btn.dataset.bait = String(idx);
       wrap.appendChild(btn);
     });
@@ -694,11 +696,10 @@ const ui = {
     const view = this.el("view-book"), total = FISHES.length + JUNKS.length;
     const got = bookCount(save), pct = Math.round(got / total * 100);
     const f = this._bookFilters || (this._bookFilters = { query: "", habitat: "all", rank: "all", owned: "all" });
-    const heroItem = FISHES.find((x) => x.id === "coelacanth") || FISHES[0];
     view.innerHTML =
-      '<div class="book-hero"><div class="book-intro"><span class="eyebrow">WORLD ICHTHYOLOGY ARCHIVE · 世界挑战博物图鉴</span><h1>跨越七大洋，<br>把传说写进图鉴。</h1><p>从四万十川的清流香鱼，到亚马逊海象巨骨舌鱼与开普敦活化石腔棘鱼。<br>查看每种大鱼喜爱的对口鱼饵，下一竿精准出击。</p><div class="book-progress"><strong>' + got + '<small> / ' + total + '</small></strong><span>世界名鱼与远洋秘宝<b>' + pct + '%</b></span></div><div class="pbar" role="progressbar" aria-label="图鉴收集进度" aria-valuenow="' + got + '" aria-valuemin="0" aria-valuemax="' + total + '"><div class="pfill" data-width-pct="' + pct + '%"></div></div><div class="book-hero-actions"><button type="button" id="exportPosterBtn" class="poster-btn">📜 导出挑战世界全图鉴海报</button></div></div><div class="book-hero-art"><span class="plate-label">WORLD BOSS / COELACANTH</span>' + uiFishImage(heroItem, "hero-fish", heroItem.name + "插画", { width: 900, height: 560 }) + '<span class="hero-caption">活化石腔棘鱼 <i>—</i> 好望角深渊三亿六千万年的远古红鱼。</span></div></div>' +
+      '<div class="archive-header"><div><h1>世界图鉴</h1><span>' + got + ' / ' + total + ' 已收录 · ' + pct + '%</span></div><button type="button" id="exportPosterBtn" class="poster-btn">导出本页图鉴</button></div>' +
       '<div class="book-toolbar"><label class="book-search"><span aria-hidden="true">⌕</span><input id="bookSearch" type="search" placeholder="搜索鱼名、地区或喜好鱼饵（如：腔棘鱼 / 亚马逊 / 磷虾）…" aria-label="搜索鱼类与收藏" value="' + uiEscape(f.query) + '"></label><label class="book-select"><span>稀有度</span><select id="bookRank" aria-label="按稀有度筛选"><option value="all">全部稀有度</option><option value="BOSS">👑 悬赏红鱼 BOSS</option>' + Object.entries(RARITY).map(([id, r]) => '<option value="' + id + '">' + r.name + '</option>').join("") + '</select></label><label class="book-select"><span>收集状态</span><select id="bookOwned" aria-label="按收集状态筛选"><option value="all">所有记录</option><option value="caught">已收录</option><option value="missing">待发现</option></select></label></div>' +
-      '<div class="book-habitats" role="group" aria-label="按栖息水域筛选"><button type="button" data-habitat="all">全球水域</button>' + LOCATIONS.map((l) => '<button type="button" data-habitat="' + l.id + '">' + l.flag + ' ' + uiEscape(l.short || l.name) + '</button>').join("") + '<button type="button" data-habitat="junk">远洋遗物</button></div><p id="bookResultCount" class="book-result-count" role="status" aria-live="polite"></p><div id="bookGrid"></div>';
+      '<div class="book-habitats" role="group" aria-label="按栖息水域筛选"><button type="button" data-habitat="all">全球水域</button>' + LOCATIONS.map((l) => '<button type="button" data-habitat="' + l.id + '">' + l.flag + ' ' + uiEscape(l.short || l.name) + '</button>').join("") + '<button type="button" data-habitat="junk">远洋遗物</button></div><div id="bookMilestones" class="collection-milestones"></div><p id="bookResultCount" class="book-result-count" role="status" aria-live="polite"></p><div id="bookPager" class="book-pager"></div><div id="bookGrid"></div>';
     uiApplyLayout(view);
     this.el("bookRank").value = f.rank;
     this.el("bookOwned").value = f.owned;
@@ -707,19 +708,21 @@ const ui = {
       if (!GameHost.has("files.save")) { this.toast("导出权限未开放"); return; }
       button.disabled = true;
       try {
-        const uri = typeof FishArt !== "undefined" && FishArt.renderCollectionPoster ? FishArt.renderCollectionPoster(S) : "";
+        const items = this._bookPageItems || [];
+        const label = "世界图鉴 · 第 " + ((f.page || 0) + 1) + " 页";
+        const uri = typeof FishArt !== "undefined" && FishArt.renderCollectionPoster ? FishArt.renderCollectionPoster(S,items,label) : "";
         if (!uri) return;
-        await GameHost.saveImage("钓鱼大师-挑战世界篇图鉴.png", uri);
+        await GameHost.saveImage("钓鱼大师-图鉴-" + (f.habitat || "all") + "-" + ((f.page || 0)+1) + ".png", uri);
         AudioFX.ach?.();
-        this.toast("📜 已导出高清《挑战世界篇》56 项全图鉴海报！");
+        this.toast("已导出本页 " + items.length + " 项图鉴");
       } catch (error) {
         if (error.code !== "USER_CANCELLED") this.toast("图鉴导出失败，请稍后再试");
-      } finally { button.disabled = false; }
+      } finally { button.disabled = !(this._bookPageItems?.length); }
     });
-    this.el("bookSearch").addEventListener("input", (e) => { f.query = e.target.value; this.renderBookCards(S); });
-    this.el("bookRank").addEventListener("change", (e) => { f.rank = e.target.value; this.renderBookCards(S); });
-    this.el("bookOwned").addEventListener("change", (e) => { f.owned = e.target.value; this.renderBookCards(S); });
-    view.querySelectorAll("[data-habitat]").forEach((b) => b.addEventListener("click", () => { f.habitat = b.dataset.habitat; this.renderBookCards(S); }));
+    this.el("bookSearch").addEventListener("input", (e) => { f.query = e.target.value; f.page=0; this.renderBookCards(S); });
+    this.el("bookRank").addEventListener("change", (e) => { f.rank = e.target.value; f.page=0; this.renderBookCards(S); });
+    this.el("bookOwned").addEventListener("change", (e) => { f.owned = e.target.value; f.page=0; this.renderBookCards(S); });
+    view.querySelectorAll("[data-habitat]").forEach((b) => b.addEventListener("click", () => { f.habitat = b.dataset.habitat; f.page=0; this.renderBookCards(S); }));
     this.el("bookGrid").addEventListener("click", (e) => { const card = e.target.closest("[data-specimen]"); if (card) this.openSpecimen(card.dataset.specimen); });
     this.renderBookCards(save);
   },
@@ -731,25 +734,43 @@ const ui = {
       const owned = !!(rec && rec.n > 0);
       const loc = LOCATIONS.find((l) => l.id === item.loc);
       const favBait = item.prefBait ? baitById(item.prefBait).name : "";
-      const hay = (item.name + " " + item.id + " " + item.flavor + " " + (loc?.name || "全球海域") + " " + favBait).toLocaleLowerCase();
+      const hay = (item.name + " " + item.id + " " + item.flavor + " " + (loc?.name || "全球海域") + " " + favBait + " " + (FISH_DEPTH[item.water]?.name || "") + " " + (WEATHERS[item.weather]?.name || "") + " " + (item.rarity==="T" ? "" : fishMotionProfile(item).label)).toLocaleLowerCase();
       const rankOk = f.rank === "all" || (f.rank === "BOSS" ? !!item.boss : item.rarity === f.rank);
       return (!query || hay.includes(query)) &&
-        (f.habitat === "all" || (f.habitat === "junk" ? item.rarity === "T" : item.loc === f.habitat || item.loc === "all")) &&
+        (f.habitat === "all" || (f.habitat === "junk" ? item.rarity === "T" : item.rarity !== "T" && item.loc === f.habitat)) &&
         rankOk && (f.owned === "all" || (f.owned === "caught" ? owned : !owned));
-    });
+    }).sort((a,b)=>(a.rarity==="T" ? 7 : LOCATIONS.findIndex(l=>l.id===a.loc)) - (b.rarity==="T" ? 7 : LOCATIONS.findIndex(l=>l.id===b.loc)));
     this._visibleItems = items;
     this.el("view-book").querySelectorAll("[data-habitat]").forEach((b) => { const active = b.dataset.habitat === f.habitat; b.classList.toggle("active", active); b.setAttribute("aria-pressed", String(active)); });
-    this.el("bookResultCount").textContent = "共 " + items.length + " 项 · 点击卡片查看喜好鱼饵、出没线索与个人纪录";
+    const pageSize=50, pages=Math.max(1,Math.ceil(items.length/pageSize));
+    f.page=Math.max(0,Math.min(pages-1,f.page || 0));
+    const pageItems=items.slice(f.page*pageSize,(f.page+1)*pageSize);
+    this._bookPageItems=pageItems;
+    this.el("bookResultCount").textContent = "共 " + items.length + " 项 · 本页 " + pageItems.length + " 项 · 点开查看鱼饵、水层和天气";
+    this.el("exportPosterBtn").disabled=!items.length;
+    this.el("bookPager").innerHTML='<button type="button" id="bookPrev" '+(f.page===0?'disabled':'')+'>← 上一页</button><span>'+(f.page+1)+' / '+pages+'</span><button type="button" id="bookNext" '+(f.page===pages-1?'disabled':'')+'>下一页 →</button>';
+    this.el("bookPrev").onclick=()=>{f.page--;this.renderBookCards(S);};
+    this.el("bookNext").onclick=()=>{f.page++;this.renderBookCards(S);};
+    this.el("bookPager").hidden=pages===1;
+    const milestoneLoc=LOCATIONS.find(l=>l.id===f.habitat) || LOCATIONS.find(l=>l.id===save.curLoc);
+    const collected=fishCollectionCount(save,milestoneLoc.id);
+    this.el("bookMilestones").hidden=f.habitat==="junk";
+    this.el("bookMilestones").innerHTML='<span>'+uiEscape(milestoneLoc.short)+' · '+collected+'/50</span>'+COLLECTION_STEPS.map(target=>{
+      const claimed=!!save.collectionRewards[collectionMilestoneKey(milestoneLoc.id,target)],ready=collected>=target;
+      return '<button type="button" data-collection-step="'+target+'" '+(claimed||!ready?'disabled':'')+'>'+target+' 种 · '+(claimed?'已领取':(ready?'领取 ':'')+'🪙 '+collectionReward(milestoneLoc.id,target))+'</button>';
+    }).join('');
+    this.el("bookMilestones").querySelectorAll('[data-collection-step]').forEach(button=>{button.onclick=()=>{if(claimCollectionReward(milestoneLoc.id,Number(button.dataset.collectionStep)))this.renderBookCards(S);};});
     let html = "";
     const groups = [
-      ...LOCATIONS.map((l) => ({ id: l.id, name: l.flag + " " + l.name, subtitle: l.region + " · WORLD STAGE" })),
+      ...LOCATIONS.map((l) => ({ id: l.id, name: l.flag + " " + l.name, subtitle: l.collectionScope || l.region })),
       { id: "junk", name: "🧭 远洋与水底秘宝遗物", subtitle: "OCEAN RELICS & TREASURES" },
     ];
     groups.forEach((group) => {
-      const list = items.filter((item) => group.id === "junk" ? item.rarity === "T" : item.rarity !== "T" && item.loc === group.id);
+      const list = pageItems.filter((item) => group.id === "junk" ? item.rarity === "T" : item.rarity !== "T" && item.loc === group.id);
       if (!list.length) return;
       const owned = list.filter((item) => ((item.rarity === "T" ? save.junk : save.fish)[item.id]?.n || 0) > 0).length;
-      const crown = owned === list.length && list.length > 0 ? '<b class="habitat-crown">👑 赛区制霸</b>' : '';
+      const complete = group.id !== "junk" && locFishAll(group.id).every(f=>save.fish[f.id]?.n>0);
+      const crown = complete ? '<b class="habitat-crown">👑 赛区制霸</b>' : '';
       html += '<section class="collection-section"><div class="collection-heading"><div><span class="eyebrow">' + uiEscape(group.subtitle) + '</span><h2>' + group.name + crown + '</h2></div><span>' + owned + ' / ' + list.length + ' 已收录</span></div><div class="cards">' + list.map((item) => this.fishCard(save, item)).join("") + '</div></section>';
     });
     this.el("bookGrid").innerHTML = html || '<div class="book-empty"><span aria-hidden="true">⌕</span><h2>未找到匹配的图鉴记录</h2><p>换个关键词，或清除筛选条件查看全部世界名鱼。</p><button id="clearBookFilters" class="outline-btn" type="button">清除筛选</button></div>';
@@ -781,7 +802,7 @@ const ui = {
       : item.boss
         ? "【悬赏红鱼攻略】在「" + (loc?.short || where) + "」换上对口鱼饵「" + (fav ? fav.emoji + fav.name : "") + "」，蓄力 ≥72% 远投金色深水区即可高概率遭遇！"
         : fav
-          ? "偏爱对口鱼饵「" + fav.emoji + " " + fav.name + "」" + (item.rarity === "SSR" || item.rarity === "SR" ? "，配合远投深水区与阵雨/雷暴天气更容易咬钩。" : "，在该水域耐心守候即可。")
+          ? "换上「" + fav.emoji + " " + fav.name + "」，" + FISH_DEPTH[item.water].hint + "；遇到" + WEATHERS[item.weather].name + "天气时更容易找到它。其他条件也可能咬钩。"
           : "在这片水域耐心等待，留意浮漂信号。";
     const index = (this._visibleItems || FISHES).findIndex((x) => x.id === id);
     const list = this._visibleItems || FISHES;
@@ -799,6 +820,7 @@ const ui = {
       '<div class="specimen-art"><span class="plate-label">WORLD ARCHIVE / ' + uiEscape(item.id.toUpperCase()) + '</span>' + uiFishImage(item, "specimen-fish-art", item.name + "精细插画", { width: 920, height: 580 }) + '<span class="specimen-art-note">' + (got ? '✓ 已收录进世界大师图鉴' : '水彩图鉴预览 · 捕获后点亮纪录') + '</span></div>' +
       '<div class="specimen-content"><div class="specimen-kicker">' + where + '<span class="fc-rank r-' + item.rarity + (item.boss ? ' boss-rank' : '') + '">' + (item.boss ? '👑 悬赏红鱼 BOSS' : RARITY[item.rarity].name) + '</span></div><h2 id="specimenTitle">' + uiEscape(item.name) + '</h2><p class="specimen-flavor">' + uiEscape(item.flavor) + '</p>' +
       '<div class="specimen-stats"><div><span>' + (item.rarity === "T" ? '基础回收' : '参考体重') + '</span><b>' + (item.rarity === "T" ? item.recycle + ' 金币' : item.wMin + '–' + item.wMax + ' <small>kg</small>') + '</b></div><div><span>喜爱对口鱼饵</span><b>' + (fav ? fav.emoji + ' ' + uiEscape(fav.name) : '任意鱼饵') + '</b></div><div><span>捕获次数</span><b>' + (got ? rec.n + ' <small>次</small>' : '尚未发现') + '</b></div><div><span>个人最重纪录</span><b>' + (rec?.maxW ? rec.maxW + ' <small>kg</small>' : '—') + '</b></div></div>' +
+      (item.rarity === "T" ? "" : '<p class="specimen-ecology">'+uiEscape(FISH_DEPTH[item.water].name)+' · '+uiEscape(WEATHERS[item.weather].name)+' · '+uiEscape(fishMotionProfile(item).label)+'</p>') +
       scaleHtml + '<p class="specimen-hint"><span aria-hidden="true">↗</span>' + uiEscape(hint) + '</p><div class="specimen-actions"><button class="outline-btn" type="button" id="specimenPrev" ' + (list.length < 2 ? 'disabled' : '') + '>← 上一页</button><span>' + (index + 1) + ' / ' + list.length + '</span><button class="outline-btn" type="button" id="specimenNext" ' + (list.length < 2 ? 'disabled' : '') + '>下一页 →</button></div></div>';
     uiApplyLayout(card);
     card.querySelector(".specimen-close").onclick = () => this.closeSpecimen();

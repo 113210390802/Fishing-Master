@@ -15,7 +15,7 @@ const FishArt = (() => {
 
   const bundle = typeof ART_BUNDLE !== "undefined" ? ART_BUNDLE : { scenes: {}, specimens: {}, dims: {} };
 
-  // Preload & decode all 42 specimen sprites and 4 waterscape plates immediately on script load
+  // Decode local specimen sprites once; the archive only mounts one page of cards.
   for (const [id, uri] of Object.entries(bundle.specimens || {})) {
     if (typeof Image !== "undefined") {
       const im = new Image();
@@ -80,8 +80,8 @@ const FishArt = (() => {
     shrimp: [1,.67,.49,.09,.67], yellow: [1,.95,.60,.12,.48],
     redtail: [-1,.065,.58,.88,.41], arowana: [-1,.055,.47,.89,.37],
     huchen: [1,.96,.55,.12,.48], mekong_cat: [-1,.05,.61,.89,.44],
-    angelfish: [-1,.06,.53,.72,.49], piranha: [-1,.05,.63,.90,.46],
-    eleceel: [-1,.05,.43,.35,.88], softshell: [1,.95,.40,.025,.48],
+    angelfish: [-1,.04,.455,.72,.49], piranha: [-1,.05,.63,.90,.46],
+    eleceel: [-1,.04,.35,.35,.88], softshell: [1,.95,.40,.025,.48],
     gar: [1,.96,.45,.13,.43], dorado: [-1,.065,.62,.90,.43],
     pirarucu: [-1,.055,.62,.91,.48], trout: [1,.96,.55,.12,.48],
     perch: [-1,.05,.63,.88,.55], pike: [1,.96,.54,.14,.43],
@@ -101,7 +101,9 @@ const FishArt = (() => {
   };
 
   function geometry(item) {
-    const a = specimenRig[resolveId(item)] || [1,.90,.50,.10,.50];
+    const family = typeof FISH_ART_FAMILIES !== "undefined" && FISH_ART_FAMILIES[item?.art?.family];
+    const source = family?.source || resolveId(item);
+    const a = bundle.rigs?.[source] || specimenRig[source] || [1,.90,.50,.10,.50];
     return { head: a[0], mouth: {x:a[1],y:a[2]}, tail: {x:a[3],y:a[4]} };
   }
 
@@ -900,10 +902,12 @@ const FishArt = (() => {
     return uri;
   }
 
-  /* ---------- 生成可下载的《挑战世界篇》56项全图鉴珍藏海报 ---------- */
-  function renderCollectionPoster(save) {
+  /* ---------- Bounded page export; at most 50 specimens per image ---------- */
+  function renderCollectionPoster(save, items = locFishAll(save.curLoc), title = "水域图鉴") {
     if (typeof document === "undefined" || typeof FISHES === "undefined") return "";
-    const W = 1360, H = 1820;
+    const all = items.slice(0,50);
+    if (!all.length) return "";
+    const W = 1360, H = 242 + Math.ceil(all.length/8)*208 + 128;
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const ctx = c.getContext("2d");
@@ -918,8 +922,7 @@ const FishArt = (() => {
     ctx.strokeStyle = "#d3cbb0"; ctx.lineWidth = 1;
     ctx.strokeRect(42, 42, W - 84, H - 84);
 
-    const all = [...FISHES, ...JUNKS];
-    const got = bookCount(save);
+    const got = all.filter(item=>(item.rarity === "T" ? save.junk : save.fish)[item.id]?.n>0).length;
     ctx.fillStyle = "#6c7b65";
     ctx.font = "600 15px system-ui, sans-serif";
     ctx.textAlign = "center";
@@ -927,17 +930,17 @@ const FishArt = (() => {
 
     ctx.fillStyle = "#223c30";
     ctx.font = "600 44px 'Songti SC', 'SimSun', serif";
-    ctx.fillText("目标！钓鱼大师 · 挑战世界篇", W / 2, 148);
+    ctx.fillText("钓鱼大师 · " + title, W / 2, 148, W-150);
 
     const gearName = `${RODS[save.rodLv]?.name || RODS[0].name} · ${BAITS[save.curBait ?? save.baitLv]?.name || BAITS[0].name}`;
     ctx.fillStyle = "#5d6d58";
     ctx.font = "17px 'Microsoft YaHei', sans-serif";
-    ctx.fillText(`世界收录 ${got} / ${all.length}   |   称号「${save.rankTitle || "见习钓手"}」   |   当前钓具 ${gearName}   |   累计渔获 ${save.totals.catches} 尾`, W / 2, 194);
+    ctx.fillText(`本页收录 ${got} / ${all.length}   |   称号「${save.rankTitle || "见习钓手"}」   |   当前钓具 ${gearName}   |   累计渔获 ${save.totals.catches} 尾`, W / 2, 194, W-150);
 
     ctx.strokeStyle = "#cbc3a8"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(76, 220); ctx.lineTo(W - 76, 220); ctx.stroke();
 
-    // 8 x 7 Grid of all 56 World Tour specimens
+    // Rows fit the current page, including the last partial row.
     const cols = 8, cellW = 152, cellH = 208, startX = 72, startY = 242;
     all.forEach((item, i) => {
       const col = i % cols, row = (i / cols) | 0;
@@ -959,7 +962,7 @@ const FishArt = (() => {
       ctx.fillStyle = owned ? (item.boss ? "#8f281d" : "#243d30") : "#7b8270";
       ctx.font = "600 14.5px 'Microsoft YaHei', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(item.name, x + cellW / 2, y + 162);
+      ctx.fillText(item.name, x + cellW / 2, y + 162, cellW-14);
 
       ctx.fillStyle = owned ? "#5a7558" : "#8f9482";
       ctx.font = "11.5px system-ui, sans-serif";
@@ -972,7 +975,7 @@ const FishArt = (() => {
     ctx.fillStyle = "#6c7864";
     ctx.font = "15px 'Microsoft YaHei', sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("WORLD TOUR EDITION · 七大洲际水域、四十八种世界名鱼与八件远洋秘宝", 76, H - 68);
+    ctx.fillText(`WORLD TOUR · ${FISHES.length} 种水域收藏与 ${JUNKS.length} 件远洋秘宝 · 本页 ${all.length} 项`, 76, H - 68);
 
     ctx.save();
     ctx.translate(W - 140, H - 78);

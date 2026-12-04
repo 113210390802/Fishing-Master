@@ -52,43 +52,50 @@ const LOCATIONS = [
   {
     id: "shimanto", name: "日本·四万十川", short: "四万十川", region: "东亚起点", flag: "🇯🇵",
     emoji: "🌸", price: 0, scene: "shimanto", mapX: 81, mapY: 28,
-    desc: "日本最后的清流，樱瓣随碧波轻淌，香鱼与幻之樱鳟栖息于此。",
+    desc: "以四万十川为起点的清流、河口与日本近海组合钓区，收藏 50 种水域生灵。",
+    collectionScope: "日本清流 · 河口 · 近海",
     weathers: ["sunny", "sunny", "rain", "fog"],
   },
   {
     id: "mekong", name: "东南亚·湄公大河", short: "湄公大河", region: "亚洲巡回", flag: "🌏",
     emoji: "🛶", price: 600, scene: "mekong", mapX: 68, mapY: 52,
-    desc: "热带暮色洒满金色河湾，浑厚深潭下潜伏着数百斤的淡水巨鲶。",
+    desc: "湄公河与东南亚热带河湖组成的游戏钓区，浅湾小鱼与深潭巨鲶各有偏好。",
+    collectionScope: "东南亚热带河湖",
     weathers: ["sunny", "rain", "rain", "fog"],
   },
   {
     id: "amazon", name: "南美·亚马逊秘境", short: "亚马逊河", region: "南美雨林", flag: "🇧🇷",
     emoji: "🌴", price: 2400, scene: "amazon", mapX: 31, mapY: 64,
     desc: "巨木藤蔓与王莲交织的翡翠洪流，黄金河虎与巨骨舌鱼在此称霸。",
+    collectionScope: "南美雨林河湖",
     weathers: ["sunny", "rain", "storm", "fog"],
   },
   {
     id: "lochness", name: "欧洲·尼斯湖古堡", short: "尼斯湖", region: "英伦高地", flag: "🇬🇧",
     emoji: "🏰", price: 6000, scene: "lochness", mapX: 47, mapY: 24,
-    desc: "苏格兰高地残堡笼罩在冷雾中，幽暗冰湖深处流传着远古水怪传说。",
-    weathers: ["fog", "fog", "rain", "storm"],
+    desc: "以古堡湖区为起点，组合欧洲冷水河湖与北大西洋沿岸鱼类；深潭保留水怪传说。",
+    collectionScope: "欧洲冷水河湖 · 北大西洋沿岸",
+    weathers: ["fog", "fog", "rain", "storm", "sunny"],
   },
   {
     id: "hawaii", name: "北美·夏威夷碧海", short: "夏威夷", region: "太平洋群岛", flag: "🇺🇸",
     emoji: "🏝️", price: 13000, scene: "hawaii", mapX: 14, mapY: 46,
     desc: "火山椰影映衬着琉璃珊瑚礁，外海断层是蓝枪鱼与白鲨王的猎场。",
-    weathers: ["sunny", "sunny", "rain", "storm"],
+    collectionScope: "夏威夷珊瑚礁 · 太平洋外海",
+    weathers: ["sunny", "sunny", "rain", "storm", "fog"],
   },
   {
     id: "capetown", name: "非洲·开普敦深洋", short: "开普敦", region: "好望角海沟", flag: "🇿🇦",
     emoji: "🗼", price: 25000, scene: "capetown", mapX: 52, mapY: 80,
     desc: "两洋交汇的怒涛与灯塔夜色，深渊海沟藏着三亿年前的活化石腔棘鱼。",
-    weathers: ["sunny", "storm", "storm", "fog"],
+    collectionScope: "南非海岸 · 两洋深水",
+    weathers: ["sunny", "storm", "storm", "fog", "rain"],
   },
   {
     id: "ryugu", name: "幻境·海底龙宫", short: "海底龙宫", region: "终局神域", flag: "🐉",
     emoji: "🏯", price: 50000, scene: "ryugu", mapX: 85, mapY: 72,
     desc: "唯有世界名手方能踏足的珊瑚琉璃宫阙，黄金神鲷与魔神鱼在此镇守！",
+    collectionScope: "深海奇鱼 · 龙宫幻想生物",
     weathers: ["sunny", "fog", "storm", "rain"],
   },
 ];
@@ -123,6 +130,7 @@ const FISH_MOTION = {
   leap: { label: "跃水洗鳃", speed: 1.14, burst: 1.25, endurance: 1.06, interval: 1.65, tail: 0.065, swimRate: 6, depth: 0.08, leap: true },
 };
 function fishMotionProfile(item) {
+  if (FISH_MOTION[item?.motion]) return FISH_MOTION[item.motion];
   const id = item?.id;
   if (["trout", "sakura_king", "huchen", "dorado", "mahimahi", "marlin", "arowana"].includes(id)) return FISH_MOTION.leap;
   if (["tuna", "gt", "barracuda", "pike", "piranha", "greatwhite"].includes(id)) return FISH_MOTION.dash;
@@ -130,7 +138,13 @@ function fishMotionProfile(item) {
   return FISH_MOTION.cruise;
 }
 
-/* 世界鱼类图鉴(48 种跨国名鱼，每赛区含 1 条招牌「悬赏红鱼 BOSS」) */
+const FISH_DEPTH = {
+  shallow: {name:"近岸浅水", hint:"蓄力低于 72%，在近岸浅水抛竿"},
+  deep: {name:"远投深水", hint:"蓄力达到 72%，远投深水"},
+  both: {name:"全水层", hint:"近岸和远投都可遇见"},
+};
+
+/* 保留最初 48 项存档键；species-catalog.js 将每个赛区扩展至 50 项。 */
 const FISHES = [
   // ---- 1. 日本·四万十川 (shimanto) ----
   { id: "minnow",      name: "溪哥白条",     emoji: "🐟", loc: "shimanto", rarity: "N",   prefBait: "worm",   wMin: 0.03, wMax: 0.25, base: 10,  flavor: "清流浅滩成群跃动，银鳞映着樱花影子。" },
@@ -195,7 +209,7 @@ const FISHES = [
   { id: "fiendfish",   name: "深渊魔神鱼",   emoji: "👑", loc: "ryugu",    rarity: "SSR", prefBait: "lure",   boss: true, wMin: 120.0, wMax: 666.0, base: 1880, flavor: "【终极红鱼 BOSS】盘踞海底龙宫最深处的角甲魔神鱼！唯有真·世界钓鱼大师能将其制服！" },
 ];
 
-/* 远洋与水底遗物收藏(8 种) -> 合计 48 + 8 = 56 项全图鉴 */
+/* 远洋与水底遗物收藏(8 种) */
 const JUNKS = [
   { id: "strawshoe", name: "漂流竹编草鞋",   emoji: "🥾", loc: "shimanto", rarity: "T", recycle: 4,    w: 28, flavor: "顺着四万十川漂下来的老草鞋，还带着山草味。" },
   { id: "can",       name: "探险队旧铁罐",   emoji: "🥫", loc: "mekong",   rarity: "T", recycle: 6,    w: 28, flavor: "印着外文老商标的马口铁罐，顺手带走护河清洁。" },
@@ -272,6 +286,6 @@ const ACHIEVEMENTS = [
   { id: "rich",      name: "黄金巡回赛主", desc: "同时持有 20000 金币",                check: (s) => s.coins >= 20000, prog: (s) => [Math.min(s.coins, 20000), 20000] },
   { id: "turtle",    name: "Honu 守护者",  desc: "温柔放生一只夏威夷绿海龟",           check: (s) => s.totals.turtleFreed >= 1 },
   { id: "axe",       name: "海神的眷顾",   desc: "钓起传说中的海神黄金三叉斧",         check: (s) => s.totals.axes >= 1 },
-  { id: "soul",      name: "真·世界钓鱼大师", desc: "集齐全部 56 项世界名鱼与秘宝图鉴", check: (s) => bookCount(s) >= FISHES.length + JUNKS.length,
+  { id: "soul",      name: "真·世界钓鱼大师", get desc() { return "集齐全部 " + (FISHES.length + JUNKS.length) + " 项世界名鱼与秘宝图鉴"; }, check: (s) => bookCount(s) >= FISHES.length + JUNKS.length,
     prog: (s) => [bookCount(s), FISHES.length + JUNKS.length] },
 ];

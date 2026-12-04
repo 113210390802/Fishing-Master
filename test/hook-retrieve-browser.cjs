@@ -28,7 +28,7 @@ const root = path.resolve(__dirname,'..');
             for(let i=0;i<10000;i++) {
               const fish=rollSnagCatch(loc.id,(i+.5)/10000);
               if(fish) {
-                if(fish.loc!==loc.id || fish.boss || NO_TAIL_SNAG.has(fish.id)) throw new Error('invalid snag '+fish.id);
+                if(fish.loc!==loc.id || fish.boss || fish.noTailSnag || NO_TAIL_SNAG.has(fish.id)) throw new Error('invalid snag '+fish.id);
                 count++;
               }
             }
@@ -60,12 +60,12 @@ const root = path.resolve(__dirname,'..');
           }
           return {samples,maxError};
         });
-        check(geometry.samples===192 && geometry.maxError<.001,'48 species: attachment agrees with actual rendered sprite slices, reflection and rotation');
+        check(geometry.samples===1400 && geometry.maxError<.001,'350 species: attachment agrees with actual rendered sprite slices, reflection and rotation');
 
         const atlas = await p.evaluate(()=>{
           const canvas=document.createElement('canvas');canvas.width=1440;canvas.height=1520;
           const ctx=canvas.getContext('2d');ctx.fillStyle='#173a35';ctx.fillRect(0,0,canvas.width,canvas.height);
-          FISHES.forEach((fish,i)=>{
+          FISHES.slice(0,48).forEach((fish,i)=>{
             const x=i%6*240+120,y=Math.floor(i/6)*190+80,length=194;
             FishArt.draw(ctx,fish,x,y,length,0,{natural:true});
             for(const [site,color] of [['mouth','#70fff0'],['tail','#ffb24c']]) {
@@ -146,7 +146,7 @@ const root = path.resolve(__dirname,'..');
         check(!normal.length,'every normal bite and landing attaches at the mouth, in both directions: '+normal.join(','));
         const tails=await p.evaluate(()=>{
           const failures=[];
-          for(const fish of FISHES.filter(f=>!f.boss && !NO_TAIL_SNAG.has(f.id))) for(const dir of [-1,1]) {
+          for(const fish of FISHES.filter(f=>!f.boss && !f.noTailSnag && !NO_TAIL_SNAG.has(f.id))) for(const dir of [-1,1]) {
             setupWait();G.target=fish;startReel('tail');G.fightFrame=null;G.reel.fishDir=dir;
             Scene.caught(fish.rarity,fish,G.reel,Scene.strugglingFishPose());Scene.catchFx.t=.8;
             const pose=Scene.catchPose();

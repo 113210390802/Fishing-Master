@@ -1,4 +1,14 @@
 /* V5: illustrated field guide and responsive fishing instruments. */
+.archive-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:8px 0 18px; }
+.archive-header h1 { margin:0 0 6px; font-size:28px; }
+.archive-header span { color:#adc5b6; font-size:13px; }
+.collection-milestones { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:14px 0; }
+.collection-milestones > span { margin-right:8px; font-size:13px; color:#c7d3c5; }
+.collection-milestones button, .book-pager button { padding:10px 14px; min-height:44px; border:1px solid #61775f; border-radius:7px; background:#293f36; color:#f2dfa8; cursor:pointer; }
+.collection-milestones button:disabled, .book-pager button:disabled { opacity:.5; cursor:default; }
+.book-pager { display:flex; align-items:center; justify-content:flex-end; gap:16px; margin:12px 0; }
+.specimen-ecology { font-size:13px; color:#416e5e; padding:10px 0; border-bottom:1px solid #d0d3bd; }
+@media(max-width:700px) { .archive-header h1 {font-size:23px;} .collection-milestones {gap:5px;} .collection-milestones button {padding:8px;font-size:11px;} }
 .achlist { margin-top: 16px; }
 :root { --paper: #f1eddf; --paper-light: #f8f5eb; --paper-ink: #263f36; --paper-muted: #728174; --teal: #a5c8af; --gold: #d8bc83; }
 body { background: radial-gradient(ellipse at 0 0, #24483f 0, transparent 50%), #102727; }

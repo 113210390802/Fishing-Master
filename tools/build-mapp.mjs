@@ -44,6 +44,7 @@ export async function buildMapp({ appId = process.env.MINI_APP_ID || "", version
   files["data/angler.json"] = json(angler);
   for (const [file, source] of Object.entries({
     "licenses/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.md",
+    "licenses/specimen-sources.json": "assets/images/species-sources/sources.json",
     "licenses/angler-source.txt": "assets/models/angler/SOURCE-LICENSE.txt",
     "licenses/CC-BY-4.0.txt": "assets/models/angler/CC-BY-4.0.txt",
     "licenses/THREE-LICENSE.txt": "assets/vendor/THREE-LICENSE.txt",

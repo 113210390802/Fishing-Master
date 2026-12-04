@@ -1,5 +1,21 @@
 # Third-party arm assets and rendering tools
 
+## Expanded fish specimen illustrations
+
+Historical public-domain fish plates are retained in
+`assets/images/species-sources/`. Exact source pages, original download URLs,
+artist names, credit statements and source license metadata are preserved in
+`assets/images/species-sources/sources.json`, also shipped in the micro-app as
+`licenses/specimen-sources.json`.
+
+Acknowledgement: University of Washington Freshwater and Marine Image Bank;
+NOAA / US Fish Commission historical fish illustrations; the historical authors
+named in each source record. The host repository is Wikimedia Commons.
+
+Modifications: background/caption cleanup, resizing, species palette and marking
+variants, and mouth/tail coordinate calibration. Related species reuse anatomical
+plates as game art. No endorsement by a source institution or artist is implied.
+
 ## Continuous left and right arms
 
 This work is based on "FPS AK-74m animations"

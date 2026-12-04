@@ -16,7 +16,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 
-["data.js", "storage.js", "game.js"].forEach((f) => {
+["data.js", "species-catalog.js", "storage.js", "game.js"].forEach((f) => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), ctx, { filename: f });
 });
 
@@ -71,7 +71,7 @@ const capeMatched  = dist("capetown", true,  "storm", 25000, 1).byId.coelacanth 
 console.log("开普敦腔棘鱼 蚯蚓近水:", capeMismatch, " 活磷虾+深水:", capeMatched);
 assert(capeMatched > capeMismatch * 3, "对口鱼饵+深水远投应大幅提升悬赏红鱼BOSS出没率");
 
-/* ---- 2) 全部 56 种世界名鱼与秘宝结算 + 7 封爷爷挑战信件领奖 ---- */
+/* ---- 2) 全图鉴结算 + 7 封爷爷挑战信件领奖 ---- */
 vm.runInContext(String.raw`
   globalThis.__errs = [];
   FISHES.concat(JUNKS).forEach((it) => {
@@ -91,7 +91,7 @@ vm.runInContext(String.raw`
   });
   const totalItems = FISHES.length + JUNKS.length;
   const caught = bookCount(S);
-  if (totalItems !== 56 || caught !== 56) globalThis.__errs.push("book incomplete: " + caught + "/" + totalItems);
+  if (totalItems !== 358 || caught !== totalItems) globalThis.__errs.push("book incomplete: " + caught + "/" + totalItems);
   if (bossCaughtCount(S) !== 7) globalThis.__errs.push("boss count wrong: " + bossCaughtCount(S));
 
   // 验证 7 封爷爷信件全部可领奖且防重领
@@ -108,10 +108,10 @@ vm.runInContext(String.raw`
   ["first","legend","locmaster","boss3","scavenger","axe","soul","hot","turtle","rich"].forEach((id) => {
     if (!S.ach[id]) globalThis.__errs.push("achievement missing: " + id + " got:" + ach.join(","));
   });
-  console.log("世界图鉴收录:", caught, "/ 56  红鱼BOSS:", bossCaughtCount(S), "/ 7  最终称号:", S.rankTitle);
+  console.log("世界图鉴收录:", caught, "/", totalItems, "红鱼BOSS:", bossCaughtCount(S), "/ 7  最终称号:", S.rankTitle);
 `, ctx);
 const errs = vm.runInContext("globalThis.__errs", ctx);
-assert(errs.length === 0, "56 项世界图鉴结算、7 封爷爷信件与成就写入(" + JSON.stringify(errs.slice(0, 3)) + ")");
+assert(errs.length === 0, "358 项世界图鉴结算、7 封爷爷信件与成就写入(" + JSON.stringify(errs.slice(0, 3)) + ")");
 
 /* ---- 3) Deterministic stamina combat and equipment progression ---- */
 vm.runInContext(String.raw`
@@ -184,7 +184,7 @@ assert(vm.runInContext(String.raw`
     globalThis.__balanceFailures = failures;
     return failures.length === 0;
   })()
-`, ctx), "48 种鱼的重量越大力气越高；满级装备能应对所有鱼种的最大体型与恶劣天气");
+`, ctx), "350 种渔获的重量越大力气越高；满级装备能应对所有鱼种的最大体型与恶劣天气");
 assert(vm.runInContext(String.raw`
   (() => {
     const R=encounter("ayu",0);

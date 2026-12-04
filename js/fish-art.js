@@ -665,74 +665,28 @@ const FishArt = (() => {
     }
   }
 
-  /* ---------- 品牌徽章: 手绘水岸立漂金纹印章 ---------- */
+  /* ---------- 原创品牌徽章，与 assets/brand 的 SVG 原稿保持一致 ---------- */
   let cachedCrest = "";
   function crestImage() {
     if (cachedCrest) return cachedCrest;
-    if (typeof document === "undefined") return "";
-    const S = 160;
+    if (typeof document === "undefined" || typeof BRAND_MARK === "undefined") return "";
     const c = document.createElement("canvas");
-    c.width = S; c.height = S;
+    c.width = 256; c.height = 256;
     const ctx = c.getContext("2d");
-    const cx = S / 2, cy = S / 2;
-
-    // Gilded outer medallion & deep jade enamel interior
-    const rim = ctx.createLinearGradient(16, 16, 144, 144);
-    rim.addColorStop(0, "#fff2be"); rim.addColorStop(0.5, "#d8b467"); rim.addColorStop(1, "#7c5b24");
-    ctx.fillStyle = rim;
-    ctx.beginPath(); ctx.arc(cx, cy, 74, 0, Math.PI * 2); ctx.fill();
-
-    const inner = ctx.createRadialGradient(cx - 14, cy - 18, 6, cx, cy, 68);
-    inner.addColorStop(0, "#295449"); inner.addColorStop(0.7, "#16352e"); inner.addColorStop(1, "#0c1f1c");
-    ctx.fillStyle = inner;
-    ctx.beginPath(); ctx.arc(cx, cy, 66, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = "rgba(244, 218, 152, 0.5)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI * 2); ctx.stroke();
-
-    // Stylized golden water waves in lower half
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, 58, 0, Math.PI * 2); ctx.clip();
-    ctx.strokeStyle = "rgba(236, 206, 136, 0.45)";
-    ctx.lineWidth = 2.4;
-    for (let row = 0; row < 3; row++) {
-      const wy = 98 + row * 12;
-      ctx.beginPath();
-      ctx.moveTo(18, wy);
-      ctx.bezierCurveTo(48, wy - 7, 68, wy + 7, 96, wy - 3);
-      ctx.bezierCurveTo(116, wy - 8, 132, wy + 5, 148, wy);
-      ctx.stroke();
+    ctx.scale(c.width / BRAND_MARK.size, c.height / BRAND_MARK.size);
+    for (const shape of BRAND_MARK.shapes) {
+      const p = new Path2D(shape.d || "");
+      if (shape.type === "circle") p.arc(+shape.cx, +shape.cy, +shape.r, 0, Math.PI * 2);
+      if (shape.fill && shape.fill !== "none") { ctx.fillStyle = shape.fill; ctx.fill(p); }
+      if (shape.stroke) {
+        ctx.strokeStyle = shape.stroke;
+        ctx.lineWidth = +shape["stroke-width"] || 1;
+        ctx.lineCap = shape["stroke-linecap"] || "butt";
+        ctx.lineJoin = shape["stroke-linejoin"] || "miter";
+        ctx.stroke(p);
+      }
     }
-    ctx.restore();
-
-    // Crossed golden bamboo rod & brass fishhook
-    ctx.strokeStyle = "#e7c87d"; ctx.lineWidth = 3.6; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(38, 118); ctx.lineTo(122, 38); ctx.stroke();
-    ctx.strokeStyle = "#f7dfa0"; ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(52, 46); ctx.lineTo(96, 102);
-    ctx.arc(103, 98, 9, Math.PI * 0.85, Math.PI * 0.05, true);
-    ctx.stroke();
-
-    // Upright painted quill float in center
-    ctx.save();
-    ctx.translate(cx, cy + 2);
-    ctx.rotate(-0.14);
-    ctx.strokeStyle = "#ff5c42"; ctx.lineWidth = 4.2;
-    ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(0, -24); ctx.stroke();
-    ctx.strokeStyle = "#ffe270";
-    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(0, -12); ctx.stroke();
-    const fg = ctx.createLinearGradient(-10, 0, 10, 0);
-    fg.addColorStop(0, "#d8cfb8"); fg.addColorStop(0.5, "#fffef6"); fg.addColorStop(1, "#9c9278");
-    ctx.fillStyle = fg;
-    ctx.beginPath(); ctx.ellipse(0, 8, 9.5, 22, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#223630"; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = "#d94634";
-    ctx.fillRect(-7.5, -5, 15, 6);
-    ctx.restore();
-
-    cachedCrest = artworkURL(c, "image/webp", 0.92);
+    cachedCrest = artworkURL(c, "image/png");
     return cachedCrest;
   }
 

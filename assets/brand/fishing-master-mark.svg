@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">钓鱼大师</title>
+  <desc id="desc">深绿徽章中的金色跃鱼、环形鱼钩与翡翠水波</desc>
+  <circle cx="256" cy="256" r="226" fill="#15352b"/>
+  <path d="M142 88 A203 203 0 1 1 112 400 C142 426 184 408 184 375 L184 348" fill="none" stroke="#d9c38e" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M184 348 L162 374 L181 367 Z" fill="#d9c38e"/>
+  <path d="M211 220 L225 170 L252 180 L280 158 L292 174 C258 181 230 201 211 220 Z" fill="#e7cd96"/>
+  <path d="M179 263 C208 207 270 166 331 163 C351 162 372 169 386 183 L365 192 L378 202 C349 240 303 269 251 285 C226 291 205 290 184 280 L132 320 L144 280 L111 249 Z" fill="#e7cd96"/>
+  <path d="M324 177 C309 193 308 216 321 232" fill="none" stroke="#15352b" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="350" cy="183" r="5.5" fill="#15352b"/>
+  <path d="M278 228 L248 258 L287 246 Z" fill="#15352b"/>
+  <path d="M213 326 C241 314 257 315 281 324 C306 333 325 328 352 312 C329 348 310 355 281 344 C259 336 241 331 213 337 Z" fill="#7cae98"/>
+</svg>

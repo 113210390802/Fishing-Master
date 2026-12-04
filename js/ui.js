@@ -435,6 +435,7 @@ const ui = {
     const cur = save.curBait ?? save.baitLv ?? 0;
     const current = BAITS[cur] || BAITS[0];
     this.el("currentBaitIcon").textContent = current.emoji;
+    this.el("currentBaitLabel").textContent = current.name;
     this.el("currentBaitName").textContent = current.name;
     this.el("baitToggle").title = "鱼饵：" + current.name;
     this.el("baitToggle").setAttribute("aria-label", "切换鱼饵，当前" + current.name);

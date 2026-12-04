@@ -50,11 +50,16 @@
 .scene-tools { display: flex; gap: 7px; flex: none; }
 .hud-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid #dce8d738; border-radius: 11px; background: #15352be3; color: #f0f1dc; box-shadow: 0 3px 16px #09251926; backdrop-filter: blur(12px); pointer-events: auto; transition: background .15s, border-color .15s; }
 .hud-button:hover, .hud-button[aria-expanded="true"] { background: #284c3de8; border-color: #dfd8ac9c; }
-.hud-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.location-toggle { font-size: 12px; letter-spacing: .5px; max-width: 240px; }
+.hud-button svg { display: block; flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.scene-toolbar .hud-button { line-height: 1; white-space: nowrap; }
+.location-toggle { min-width: 0; font-size: 12px; letter-spacing: .5px; max-width: 240px; }
 #currentLocation { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hud-chevron { color: #b4c4a4; font-size: 14px; }
-#currentBaitIcon { font-size: 20px; }
+.hud-chevron { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 7px; background: #d9e5ca18; color: #f1e3ba; line-height: 1; }
+.hud-button .hud-chevron svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.hud-button[aria-expanded="true"] .hud-chevron { background: #d9c38e; color: #18392d; }
+.hud-button[aria-expanded="true"] .hud-chevron svg { transform: rotate(180deg); }
+#currentBaitIcon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 26px; width: 26px; height: 26px; font-size: 20px; line-height: 1; }
+#currentBaitLabel { max-width: 6em; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 #weatherChip { padding: 0; border: 0; border-radius: 0; background: none; color: #fff8dc; font-size: 11px; text-shadow: 0 1px 7px #12372d; }
 .scene-topline { top: 76px; left: 20px; right: 20px; display: flex; align-items: start; justify-content: center; }
 #statusTip, #sceneWrap[data-phase="reel"] .scene-topline #statusTip { width: auto; max-width: min(540px, 80%); padding: 6px 12px; border-radius: 20px; font-size: 11px; line-height: 1.5; background: #173c30cb; box-shadow: none; transition: opacity .2s; }
@@ -125,6 +130,7 @@
   .location-toggle { font-size: 11px; max-width: 160px; }
   #weatherChip { font-size: 10px; margin-left: 5px; }
   #currentBaitIcon { font-size: 19px; }
+  #currentBaitLabel { display: none; }
   .scene-topline { top: 66px; left: 12px; right: 12px; }
   #statusTip { font-size: 10px; padding: 5px 10px; }
   #comboBadge { top: 23px; font-size: 9px; padding: 4px 8px; }
@@ -179,6 +185,7 @@ body.mobile-landscape.dialog-open #gameShell { overflow: hidden; }
 .mobile-landscape .scene-place { flex-direction: row; align-items: center; gap: 10px; }
 .mobile-landscape .hud-button { min-width: 40px; height: 40px; padding: 0 10px; }
 .mobile-landscape .location-toggle { max-width: 230px; font-size: 11px; }
+.mobile-landscape #currentBaitLabel { display: block; font-size: 11px; }
 .mobile-landscape #weatherChip { font-size: 10px; margin: 0; }
 .mobile-landscape .scene-menu { top: 60px; left: 14px; width: 300px; max-width: calc(100% - 28px); max-height: calc(100% - 74px); padding: 10px 12px; }
 .mobile-landscape #baitMenu, .mobile-landscape #settingsMenu { left: auto; right: 14px; }

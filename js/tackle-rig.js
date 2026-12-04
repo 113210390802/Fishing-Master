@@ -10,6 +10,7 @@ const TackleRig = (() => {
   let dark, metal, accent, blankMaterial, gripMaterial, handMaterial;
   let width=0,height=0, stamp='', grip=V(), axis=V(), down=V(), side=V(), end=V(), bend=V();
   let view;
+  let rightGripOffset=null, lastGripTime=0;
   let disposed = false;
   let tipResult={x:0,y:0,bx:0,by:0,arch:0};
   const rodLength=1.72, buttLength=.29;
@@ -191,7 +192,7 @@ const TackleRig = (() => {
   api.prepare = (s,target) => {
     if(!api.ready)return null;
     const state=s.rodState(),tension=state.tension||0;
-    const key=[s.t,s.w,s.h,target.x,target.y,s.crankAngle,s.phase,s.snapFx?.kind,s.snapFx?.t,S.rodLv,S.lineLv].join('|');
+    const key=[s.t,s.w,s.h,target.x,target.y,s.crankAngle,s.phase,!!s.catchFx,s.reducedMotion,s.snapFx?.kind,s.snapFx?.t,S.rodLv,S.lineLv].join('|');
     if(key===stamp)return tipResult;stamp=key;
     if(width!==s.w||height!==s.h) {
       width=s.w;height=s.h;view=api.framing(width,height);
@@ -230,7 +231,16 @@ const TackleRig = (() => {
     rightQ.multiply(new T.Quaternion().setFromAxisAngle(AX,Math.PI/3));
     rightQ.multiply(new T.Quaternion().setFromUnitVectors(V().fromArray(rightArm.data.gripAxis),AX));
     const rightBack=V(-.16,-.98,.10).normalize().applyQuaternion(rightQ);
-    const rp=poseArm(rightArm,grip,rightQ,rightBack,V(1,-.35,1));
+    const singleHanded=!(s.phase==='reel'||s.phase==='retrieve'||s.catchFx);
+    const gripTarget=singleHanded?-.065:0;
+    // Rest the single supporting hand farther down the handle. Ease back to
+    // the reel seat when winding without changing the grip or forearm rotation.
+    if(rightGripOffset===null||s.t<lastGripTime||s.reducedMotion)rightGripOffset=gripTarget;
+    else rightGripOffset+=(gripTarget-rightGripOffset)*(1-Math.exp(-(s.t-lastGripTime)*16));
+    if(Math.abs(rightGripOffset-gripTarget)<.0001)rightGripOffset=gripTarget;
+    lastGripTime=s.t;
+    const rightGrip=grip.clone().addScaledVector(axis,rightGripOffset);
+    const rp=poseArm(rightArm,rightGrip,rightQ,rightBack,V(1,-.35,1));
     const knob=V(.048,.047,0).applyMatrix4(crank.matrixWorld);
     const leftElbowHint=screenPoint(view.leftElbow.x/width,view.leftElbow.y/height,.70);
     const leftX=side.clone().negate(),leftY=knob.clone().sub(leftElbowHint);
@@ -242,7 +252,7 @@ const TackleRig = (() => {
     // the knob with a small wrist bend, rather than lifting the whole elbow.
     leftQ.multiply(new T.Quaternion().setFromAxisAngle(AX,Math.PI/9));
     const lp=poseArm(leftArm,knob,leftQ,leftBack,V(-.15,-1,.25));
-    leftArm.mesh.visible=s.phase==='reel'||s.phase==='retrieve'||!!s.catchFx;
+    leftArm.mesh.visible=!singleHanded;
     rightWrist=project(rp.wrist);leftWrist=project(lp.wrist);
     world.updateMatrixWorld(true);
     const linePositions=guideLine.geometry.attributes.position;
@@ -256,6 +266,7 @@ const TackleRig = (() => {
     const butt=project(pointAt(-buttLength)),tip=project(guides[guides.length-1].center);
     tipResult={x:tip.x,y:tip.y,bx:butt.x,by:butt.y,arch:target.arch};
     api.diagnostics={ready:true,dimensions,framing:view,grip:project(grip),tip:tipResult,rightWrist,leftWrist,rightElbow:project(rp.elbow),rightShoulder:project(rp.shoulder),leftShoulder:project(lp.shoulder),knob:project(knob),hub:project(V().applyMatrix4(crank.matrixWorld)),crankAngle:ca,rotorAngle:rotor.rotation.y,spoolRotation:spool.rotation.y,spoolAxialOffset:spool.position.y-.077,rightForearmLength:rp.forearmLength,leftForearmLength:lp.forearmLength,rightWristAngle:rp.wristAngle,leftWristAngle:lp.wristAngle,rightPalmFacingCamera:rp.palm.z,rodAcrossPalm:AX.clone().applyQuaternion(rightQ).dot(axis),rodAlongFingers:Math.abs(AY.clone().applyQuaternion(rightQ).dot(axis)),rightGripAxisAlignment:V().fromArray(rightArm.data.gripAxis).applyQuaternion(rightQ).dot(axis),rightThumbClearance:thumbClearance(rightArm,dimensions.gripDiameter/2),leftThumbClearance:thumbClearance(leftArm,.012),rightGripStyle:rightArm.data.gripStyle,leftGripStyle:leftArm.data.gripStyle,continuousArmMeshes:true,nativeHandedness:true,triangles:renderer.info.render.triangles};
+    Object.assign(api.diagnostics,{singleHanded,rightGrip:project(rightGrip),rightGripOffset});
     return tipResult;
   };
   api.projectAt = k => project(pointAt(-buttLength+(rodLength+buttLength)*k));

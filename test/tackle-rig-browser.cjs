@@ -18,10 +18,15 @@ const root=path.resolve(__dirname,'..');
       check(await page.evaluate(()=>TackleRig.ready&&!TackleRig.error),'3D hand and gear assets load offline '+width);
       await page.locator('#titleStart').click();await page.locator('#titleOverlay').waitFor({state:'hidden'});
       await page.waitForTimeout(500);
+      const idlePose=await page.evaluate(()=>TackleRig.diagnostics);
+      check(idlePose.singleHanded && idlePose.rightGripOffset<-.04 && idlePose.rightGripOffset>-.09,'single hand rests farther back on the handle '+width);
       await page.screenshot({path:path.join(root,'previews',`tackle-idle-${width}.png`)});
-      await page.evaluate(()=>{clearTimers();G.target=FISHES.find(f=>f.id==='trout');G.state='bite';const p=Scene.landing(.92);Object.assign(Scene.float,{x:p.x,y:p.y,baseX:p.x,baseY:p.y,vis:true});startReel();onDown();});
+      const gripStart=await page.evaluate(()=>{clearTimers();G.target=FISHES.find(f=>f.id==='trout');G.state='bite';const p=Scene.landing(.92);Object.assign(Scene.float,{x:p.x,y:p.y,baseX:p.x,baseY:p.y,vis:true});startReel();onDown();Scene.rodTip();return TackleRig.diagnostics.rightGripOffset;});
+      check(Math.abs(gripStart-idlePose.rightGripOffset)<.001,'starting to wind does not jump the supporting hand '+width);
       await page.waitForTimeout(500);
+      await page.waitForFunction(()=>Math.abs(TackleRig.diagnostics.rightGripOffset)<.001);
       const d=await page.evaluate(()=>TackleRig.diagnostics);results.push({width,...d});
+      check(!d.singleHanded && Math.abs(d.rightGripOffset)<.001,'winding settles back at the reel seat '+width);
       check(d.continuousArmMeshes&&d.nativeHandedness&&await page.evaluate(()=>Object.values(ANGLER_ASSETS.arms).every(a=>a.vertices>3000&&a.maxFingerLengthError<1e-5)),'continuous native left/right arms preserve finger segment lengths '+width);
       check(d.rightPalmFacingCamera>.1&&d.rightGripAxisAlignment>.999&&d.rodAcrossPalm>.75&&d.rodAcrossPalm<.95&&d.rodAlongFingers>.3&&d.rodAlongFingers<.65,'rod follows a diagonal palm grip rather than a rigid transverse fist '+width);
       check(d.rightThumbClearance>.005&&d.rightThumbClearance<.012&&d.leftThumbClearance>.006&&d.leftThumbClearance<.014,'thumb pads stay outside the solid handle and knob cores '+width);
@@ -57,6 +62,17 @@ const root=path.resolve(__dirname,'..');
         return {error:Math.hypot(actual.x-expected.x,actual.y-expected.y),points:Scene.snapFx.upperPts};
       });
       check(snap.error<.01&&snap.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)),'broken rod starts at the actual projected blank section '+width);
+      const returnGrip=await page.evaluate(()=>{
+        Scene.snapFx=null;Scene.catchFx=null;Scene.phase='reel';Scene.t+=1;Scene.rodTip();
+        const from=TackleRig.diagnostics.rightGripOffset;
+        Scene.phase='wait';Scene.rodTip();const start=TackleRig.diagnostics.rightGripOffset;
+        Scene.t+=.06;Scene.rodTip();const middle=TackleRig.diagnostics.rightGripOffset;
+        Scene.rodTip();const paused=TackleRig.diagnostics.rightGripOffset;
+        Scene.t+=.5;Scene.rodTip();const end=TackleRig.diagnostics.rightGripOffset;
+        return {from,start,middle,paused,end};
+      });
+      check(Math.abs(returnGrip.from-returnGrip.start)<.001 && returnGrip.middle<returnGrip.start && returnGrip.middle>returnGrip.end && returnGrip.end<-.04,'returning to one hand eases toward the rear grip '+width);
+      check(returnGrip.middle===returnGrip.paused,'paused rendering does not advance the hand transition '+width);
       await context.close();
     }
     // Compare rendered world-space landmarks after a real canvas resize. A wide
@@ -68,6 +84,8 @@ const root=path.resolve(__dirname,'..');
     await page.locator('#titleStart').click();await page.locator('#titleOverlay').waitFor({state:'hidden'});
     await page.evaluate(()=>{
       clearTimers();G.target=FISHES.find(f=>f.id==='trout');G.state='bite';startReel();onUp();G.paused=true;
+      // Compare settled poses without the intentional grip transition or breathing.
+      Scene.reducedMotion=true;
     });
     const baselines=new Map();
     for(const viewport of [{width:390,height:844},{width:320,height:568},{width:768,height:1024},{width:1440,height:1000},{width:1920,height:1080}]) {
@@ -81,7 +99,7 @@ const root=path.resolve(__dirname,'..');
             Object.assign(G.reel,{fishStamina:.8,humanStamina:1,tension:.4,winding:true,surge:0,headshake:0});
             Scene.rodTip();Scene.draw();
             const d=TackleRig.diagnostics,f=d.framing;
-            const landmarks=Object.fromEntries(['grip','tip','rightWrist','leftWrist','rightElbow','rightShoulder','leftShoulder','knob','hub'].map(key=>[key,{x:(d[key].x-f.left)/f.width,y:(d[key].y-f.top)/f.height}]));
+            const landmarks=Object.fromEntries(['grip','rightGrip','tip','rightWrist','leftWrist','rightElbow','rightShoulder','leftShoulder','knob','hub'].map(key=>[key,{x:(d[key].x-f.left)/f.width,y:(d[key].y-f.top)/f.height}]));
             return {landmarks,canvas:{width:Scene.w,height:Scene.h},framing:f};
           },{phase,angle});
           const key=phase+'-'+angle;

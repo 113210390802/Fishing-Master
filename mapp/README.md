@@ -6,7 +6,7 @@
 
 ## 构建与打包
 
-正式发布配置保存在 `mapp/release.json`，应用 ID 为 `01a2402a-75f4-7c8a-951e-ed26018fc051`，当前版本 `1.0.1`，上传 ZIP 必须严格小于 4096 KiB。
+正式发布配置保存在 `mapp/release.json`，应用 ID 为 `01a2402a-75f4-7c8a-951e-ed26018fc051`，当前版本 `1.0.2`，上传 ZIP 必须严格小于 4096 KiB。
 
 ```powershell
 node tools/build-mapp.mjs --release
@@ -17,9 +17,11 @@ node test/mapp-browser.cjs --release
 
 **上传文件：`dist/mapp-release/package/app.zip`。** 该包由官方 SDK 打包；超出配置的大小预算会使构建失败并移除超限 ZIP。`dist/mapp-release/build-report.json` 记录精确字节数、KiB、SHA-256 和压缩参数。`package.json` 是构建元数据，不上传。
 
-当前发布包保存在 [`releases/1.0.1/app.zip`](../releases/1.0.1/app.zip)，随源码提交，可直接用于上传。大小为 4,049,590 字节（3954.68 KiB），SHA-256 为 `7588daa91fcc616cfc294fbcc114a06fc7ca768eea392f2e4eca7d487c8fc222`。本地发布版浏览器检查 45 项、启用 Trusted Types 的完整游玩检查 50 项通过；新版仍需上传平台沙箱验证。
+当前发布包保存在 [`releases/1.0.2/app.zip`](../releases/1.0.2/app.zip)，随源码提交，可直接用于上传。大小为 4,050,369 字节（3955.44 KiB），SHA-256 为 `edee86a5c04ffa1cf676282cf1ec44b634ae9473b86c78b8a4a497d782042c69`。本地发布包检查 73 项、离线完整游玩检查 50 项通过；新版仍需上传平台沙箱验证。
 
-`1.0.0` 在真实平台因 `innerHTML` 字符串赋值触发 Trusted Types 而启动失败，保留其 ZIP 仅供历史追溯，上传时请选 `1.0.1`。新版统一使用 DOM 节点创建和文本赋值来渲染标题、地图、鱼饵、图鉴、商店、成就及结算弹窗；不创建放行策略或改动平台安全设置。启动失败时可展开“查看错误详情”，复制版本号和具体异常。
+`1.0.2` 固定游戏外壳和导航的高度，图鉴、钓具、手记在各自页面内滚动，避免长内容撑高平台容器。保留手机横屏与旋转布局，窗口调整时重新适应可用空间；旋转后的列表将触摸位移映射到画面坐标，滑动不会误开鱼类详情。移除平台主题对游戏颜色的覆盖，导航使用游戏原本的透明背景和深色底色。
+
+`1.0.0` 在真实平台因 `innerHTML` 字符串赋值触发 Trusted Types 而启动失败，保留其 ZIP 仅供历史追溯，上传时请选 `1.0.2`。从 `1.0.1` 起统一使用 DOM 节点创建和文本赋值来渲染标题、地图、鱼饵、图鉴、商店、成就及结算弹窗；不创建放行策略或改动平台安全设置。启动失败时可展开“查看错误详情”，复制版本号和具体异常。
 
 精简发布保留 7 张地图、350 种水域收藏、8 项遗物、完整手部网格、全部玩法和署名文件。仅在构建输出中，将标本图优化为最长边 300px 的透明 WebP、场景宽度不超过 1280px、手臂贴图 1024px WebP；13 张只在素材制作时使用的基础图版不进入发布包，它们的嘴部/尾部定位元数据仍保留。原始素材及直接打开的 `index.html` 不受发布压缩影响。
 
@@ -66,7 +68,7 @@ node tools/build-mapp.mjs --pack
 | 存档 | SDK 异步读取完成后才初始化游戏；写入排队，避免旧请求覆盖新进度。读取失败、缺少读取权限或存档损坏时保留原存档，本次只在内存游玩。设置菜单显示保存状态。 |
 | 全屏与图鉴导出 | 点击后分别调用 `sdk.fullscreen.request/exit` 和 `sdk.files.save`；取消不显示成功，拒绝权限不阻止垂钓。 |
 | 音频 | 申请 `audio.webAudio`，保留原有合成音效；未获权限时继续无声游玩。 |
-| 主题与动效 | 导航栏跟随平台深浅主题；跟随平台减少动效偏好，玩家自己的设置优先。 |
+| 配色与动效 | 游戏使用自身的深色配色，不随平台深浅主题变化；仅接收平台减少动效偏好，玩家自己的设置优先。 |
 | 手机与生命周期 | 保留手机横屏及触控坐标转换；失焦和隐藏时暂停；离开时取消订阅、停止动画并释放 WebGL/音频/Blob 资源。 |
 
 只申请 `storage.read`、`storage.write`、`theme.read`、`fullscreen`、`audio.webAudio`、`files.save`。当前不读取论坛账号，不请求外部网络，不把游戏金币兑换为论坛积分。
@@ -89,11 +91,12 @@ node test/smoke.js
 
 - 适配层测试覆盖异步旧存档、写入排序、失败重试、权限拒绝、损坏存档保护和首屏就绪。
 - 浏览器测试用单 IIFE、严格 CSP（禁止内联样式、data 图片及直连网络）、强制 Trusted Types 和本地 SDK 接口模拟，检查实际素材、WebGL、金币升级保存、全屏/导出及取消、地图/标尺布局、收线暂停、手机横屏和初始化失败。
+- 模拟按文档高度调整 iframe 的宿主，重复切换图鉴、钓具、手记并滚动至底部，检查导航、游戏和外层文档尺寸稳定；同时检查桌面窗口缩放、手机横竖屏切换，以及平台主题变更不影响游戏颜色。旧 `1.0.1` 在此测试中从 640px 被图鉴撑到 3285px。
 - 官方 `pack` 对测试清单和资源集合的校验通过。测试 ZIP 使用明确的测试 ID，只写入 `.test-artifacts/mapp/test-only-package/`，**不能上传**。
 - 普通包截图和结果在 `.test-artifacts/mapp/`，发布包在 `.test-artifacts/mapp-release/`。`test/browser.cjs --trusted-types` 的完整游玩截图和结果在 `.test-artifacts/trusted-ui/`，覆盖桌面/手机上鱼结算、搜索筛选、商店、地图和动态文本字面显示。这些测试不等同于真实平台安全运行环境。
 
-`1.0.1` 回归通过 `test/browser.cjs --trusted-types`（50 项）、`test/mapp-browser.cjs --release`（45 项）和适配层 `test/mapp-host.cjs`（14 项）。测试中的 Trusted Types 限制由真实 Chrome 执行。
+`1.0.2` 回归通过直接打开本地 HTML 的 `test/browser.cjs`（50 项）、`test/mapp-browser.cjs --release`（73 项）和适配层 `test/mapp-host.cjs`（14 项）。发布包测试中的 Trusted Types 限制由真实 Chrome 执行；滚动测试使用鼠标滚轮和触摸滑动输入。
 
-应用 ID 已配置。将 `1.0.1` ZIP 上传到应用沙箱并打开新构建，检查真实 SDK、平台声音开关、全屏确认、访客权限、刷新存档和手机嵌入页，再选择该构建提审。原 `1.0.0-f46aec53` 链接仍指向旧包，上传新版后应使用新沙箱链接。当前 `1.0.1` 尚未验证真实平台运行通过。
+应用 ID 已配置。将 `1.0.2` ZIP 上传到应用沙箱并打开新构建，检查真实 SDK、平台声音开关、全屏确认、访客权限、刷新存档和手机嵌入页，再选择该构建提审。旧沙箱链接仍指向旧包，上传新版后应使用新沙箱链接。当前 `1.0.2` 尚未验证真实平台运行通过。
 
 接入依据为本地指南的 `docs/developer-guide.md`、`docs/execution.md`、`docs/browser-capabilities.md`、`docs/submission-review.md`，以及 `sdk/index.d.ts`、`sdk/pack.mjs` 和 `demos/brick-breaker`。

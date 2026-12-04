@@ -36,7 +36,6 @@ const GameHost = (() => {
   }
   function applyTheme(value) {
     theme = value;
-    document.documentElement.dataset.hostTheme = value.mode;
     for (const listener of listeners) listener(value);
   }
   document.addEventListener("keydown", event => {

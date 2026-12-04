@@ -18,7 +18,7 @@ function installHost() {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const grants = new Set(fixture.permissions);
   let themeListener;
-  state.changeTheme = value => themeListener?.({ mode: "light", reducedMotion: value, locale: "zh_CN", viewport: { width: innerWidth, height: innerHeight } });
+  state.changeTheme = (value, mode = "light") => themeListener?.({ mode, reducedMotion: value, locale: "zh_CN", viewport: { width: innerWidth, height: innerHeight } });
   const getAsset = async name => {
     state.reads.push(name);
     if (fixture.failAssets) throw Object.assign(new Error("asset unavailable"), { code: "ASSET_NOT_FOUND" });
@@ -94,11 +94,12 @@ function installHost() {
       "tested assets reproduce the exact upload ZIP and SHA-256");
   }
   const index = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body>${build.files["index.html"]}<script src="/host-fixture.js"></script><script src="/app.js"></script></body></html>`;
+  const forum = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/forum.css"></head><body><header>Forum</header><iframe id="app-frame" name="mini-app" src="/" title="Game"></iframe><footer>End of app</footer></body></html>';
   const server = http.createServer((request, response) => {
     const file = request.url.slice(1);
-    const data = file === "" ? index : file === "host-fixture.js" ? `(${installHost})();` : ["app.js", "app.css"].includes(file) ? build.files[file] : null;
+    const data = file === "forum" ? forum : file === "forum.css" ? 'body { margin:0; } header, footer { height:40px; } iframe { display:block; width:100%; height:640px; border:0; }' : file === "" ? index : file === "host-fixture.js" ? `(${installHost})();` : ["app.js", "app.css"].includes(file) ? build.files[file] : null;
     if (!data) { response.writeHead(404); response.end(); return; }
-    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src blob:; connect-src 'none'; object-src 'none'; frame-src " + (file === "forum" ? "'self'" : "'none'") + "; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'");
     response.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html; charset=utf-8");
     response.end(data);
   });
@@ -120,28 +121,138 @@ function installHost() {
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
-    await page.goto(url);
+    await page.goto(url + (options.embedded ? "forum" : ""));
+    const game = options.embedded ? page.frame({ name: "mini-app" }) : page;
     if (!options.failAssets) {
-      await page.waitForFunction(() => !document.getElementById("mappLoading") || document.getElementById("mappLoading").getAttribute("role") === "alert");
-      assert(await page.locator("#mappLoading").count() === 0, name + " startup failed: " + errors.join("\n"));
+      await game.waitForFunction(() => !document.getElementById("mappLoading") || document.getElementById("mappLoading").getAttribute("role") === "alert");
+      assert(await game.locator("#mappLoading").count() === 0, name + " startup failed: " + errors.join("\n"));
     }
-    return { name, context, page, errors, saved };
+    return { name, context, page, game, errors, saved };
   }
   async function enter(page) { await page.locator("#titleStart").click(); await page.locator("#titleOverlay").waitFor({ state: "hidden" }); }
   async function finish(test) {
-    const state = await test.page.evaluate(() => ({ violations: __host.violations, ready: __host.ready, reads: __host.reads.length }));
+    const state = await test.game.evaluate(() => ({ violations: __host.violations, ready: __host.ready, reads: __host.reads.length }));
     check(state.ready === 1, test.name + ": lifecycle signaled exactly once");
     check(!state.violations.length && !test.errors.length, test.name + ": no CSP or runtime errors " + JSON.stringify({ violations: state.violations, errors: test.errors }));
     results.push({ name: test.name, ...state, errors: test.errors });
     await test.context.close();
   }
+  async function checkViewport(test, label) {
+    const game = test.game;
+    const measure = () => game.evaluate(() => {
+      const shell = document.getElementById("gameShell"), view = document.querySelector(".view.active");
+      const rect = shell.getBoundingClientRect(), nav = document.getElementById("topbar").getBoundingClientRect();
+      return {
+        width: innerWidth, height: innerHeight, documentHeight: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+        documentWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        x: rect.x, y: rect.y, shellWidth: rect.width, shellHeight: rect.height,
+        navX: nav.x, navY: nav.y, navWidth: nav.width, navHeight: nav.height,
+        viewHeight: view.clientHeight, viewWidth: view.clientWidth,
+      };
+    });
+    const baseline = await measure();
+    check(baseline.documentHeight <= baseline.height + 1 && baseline.documentWidth <= baseline.width + 1,
+      label + ": initial document fits its viewport");
+    for (const tab of ["book", "shop", "ach", "fish", "book", "shop", "ach", "fish"]) {
+      await game.locator(`[data-tab="${tab}"]`).click();
+      await game.locator(".view.active img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      if (test.page !== game) {
+        // Model a content-measuring host that feeds document height back into its iframe.
+        for (let pass = 0; pass < 3; pass++) {
+          await test.page.evaluate(() => {
+            const frame = document.getElementById("app-frame"), doc = frame.contentDocument;
+            frame.style.height = Math.max(640, doc.documentElement.scrollHeight, doc.body.scrollHeight) + "px";
+          });
+          await game.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        }
+      }
+      assert.deepEqual(await measure(), baseline, label + ": " + tab + " must not resize the app or its host");
+      if (tab !== "fish") {
+        const scroll = await game.locator(".view.active").evaluate(view => {
+          const overflow = getComputedStyle(view).overflowY;
+          view.scrollTop = view.scrollHeight;
+          const bottom = view.scrollTop, maximum = view.scrollHeight - view.clientHeight;
+          view.scrollTop = 0;
+          return { overflow, bottom, maximum };
+        });
+        assert(scroll.overflow === "auto" && scroll.maximum > 0 && Math.abs(scroll.bottom - scroll.maximum) <= 1,
+          label + ": " + tab + " content must scroll to the bottom inside its own panel");
+        assert.deepEqual(await measure(), baseline, label + ": scrolling must leave navigation in place");
+      }
+    }
+    check(true, label + ": repeated tab changes and internal scrolling keep the document, navigation and game height stable");
+    check(await game.locator("#actionBtn").evaluate(button => {
+      const bounds = document.getElementById("sceneWrap").getBoundingClientRect(), rect = button.getBoundingClientRect();
+      return rect.x >= bounds.x && rect.y >= bounds.y && rect.right <= bounds.right && rect.bottom <= bounds.bottom;
+    }), label + ": cast control stays inside the fishing scene after returning");
+    await game.locator('[data-tab="book"]').click();
+    await game.locator("#view-book").evaluate(view => { view.scrollTop = 0; });
+    await game.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const panel = await game.locator("#view-book").boundingBox();
+    const input = await game.evaluate(() => ({ touch: matchMedia("(pointer: coarse)").matches, rotated: document.getElementById("gameShell").classList.contains("is-rotated") }));
+    if (input.touch) {
+      const session = await test.context.newCDPSession(test.page);
+      try {
+        const x = panel.x + panel.width / 2, y = panel.y + panel.height / 2;
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let step = 1; step <= 10; step++) {
+          await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (input.rotated ? step * 10 : 0), y: y - (input.rotated ? 0 : step * 10) }] });
+          await test.page.waitForTimeout(20);
+        }
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } finally { await session.detach(); }
+    } else {
+      await test.page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
+      await test.page.mouse.wheel(0, 300);
+    }
+    await game.waitForFunction(() => document.getElementById("view-book").scrollTop > 50, null, { timeout: 3000 });
+    assert(await game.locator("#specimenMask").isHidden(), label + ": scrolling must not open fish details");
+    assert.deepEqual(await measure(), baseline, label + ": scroll input must not resize the app");
+    check(true, label + ": " + (input.touch ? "touch swipe" : "mouse wheel") + " scrolls the collection inside the app");
+    await game.locator('[data-tab="fish"]').click();
+    // Showing the tab resizes and clears its canvas; wait for the next painted frame.
+    await game.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await game.waitForFunction(() => {
+      const canvas = document.getElementById("sceneCanvas");
+      if (canvas.width < 100 || canvas.height < 100) return false;
+      const pixel = canvas.getContext("2d").getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 4), 1, 1).data;
+      return pixel[0] + pixel[1] + pixel[2] > 30;
+    }, null, { timeout: 5000 });
+  }
   try {
+    const embedded = await openCase("auto-height embed", { embedded: true });
+    await enter(embedded.game);
+    await checkViewport(embedded, "auto-height embed");
+    await embedded.game.locator('[data-tab="book"]').click();
+    await embedded.page.screenshot({ path: path.join(output, "embedded-book.png") });
+    await finish(embedded);
+
     const desktop = await openCase("desktop");
     const page = desktop.page;
     check(await page.evaluate(expected => __host.readyWhileLoading && __host.reads.length === expected,build.report.images+2), "loading screen releases host before asynchronous asset loads");
     await page.waitForFunction(() => document.getElementById("coinText").textContent === "4,000");
     check(await page.locator("#coinText").textContent() === "4,000", "slow platform storage restores coins before title controls unlock");
     await enter(page);
+    await checkViewport(desktop, "desktop");
+    await page.setViewportSize({ width: 1024, height: 500 });
+    await page.waitForFunction(() => document.getElementById("gameShell").clientHeight === 500);
+    await checkViewport(desktop, "short desktop window");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => document.getElementById("gameShell").clientHeight === 800);
+    const navigationColors = () => page.evaluate(async () => {
+      await Promise.all(document.getElementById("topbar").getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {})));
+      return ["#topbar", "#topbar .tab.active", "#topbar .res"].map(selector => {
+        const style = getComputedStyle(document.querySelector(selector));
+        return [style.backgroundColor, style.color];
+      });
+    });
+    const lightHostColors = await navigationColors();
+    check(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme === "dark" && getComputedStyle(document.getElementById("topbar")).backgroundColor === "rgba(0, 0, 0, 0)"), "light host preserves the game's dark background and transparent navigation");
+    await page.evaluate(() => __host.changeTheme(false, "dark"));
+    assert.deepEqual(await navigationColors(), lightHostColors, "host appearance must not recolor game navigation");
+    await page.evaluate(() => __host.changeTheme(false, "light"));
+    assert.deepEqual(await navigationColors(), lightHostColors, "returning to a light host must not recolor game navigation");
+    check(true, "changing host theme leaves game colors unchanged");
     await page.waitForFunction(() => __host.textureUploads > 4);
     check(await page.evaluate(() => [...document.images].every(image => image.complete && image.naturalWidth > 0)), "scene and interface images load from Blob URLs");
     if (releaseMode) {
@@ -213,8 +324,15 @@ function installHost() {
 
     const mobile = await openCase("mobile", { mobile: true });
     await enter(mobile.page);
+    await checkViewport(mobile, "portrait phone");
     check(await mobile.page.evaluate(() => document.getElementById("gameShell").classList.contains("is-rotated") && document.documentElement.scrollWidth <= innerWidth), "portrait phone still renders a landscape game without page overflow");
     await mobile.page.screenshot({ path: path.join(output, "mobile-landscape.png") });
+    await mobile.page.setViewportSize({ width: 844, height: 390 });
+    await mobile.page.waitForFunction(() => !document.getElementById("gameShell").classList.contains("is-rotated"));
+    await checkViewport(mobile, "landscape phone");
+    await mobile.page.setViewportSize({ width: 390, height: 844 });
+    await mobile.page.waitForFunction(() => document.getElementById("gameShell").classList.contains("is-rotated"));
+    await checkViewport(mobile, "phone rotated back");
     await finish(mobile);
 
     for (const option of [

@@ -57,14 +57,21 @@ function normalizeSave(s) {
 
 function loadSave() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = typeof GameHost !== "undefined" ? GameHost.storage.getItem(SAVE_KEY) : localStorage.getItem(SAVE_KEY);
     if (!raw) return defaultSave();
-    return normalizeSave(Object.assign(defaultSave(), JSON.parse(raw)));
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("Invalid save");
+    return normalizeSave(Object.assign(defaultSave(), saved));
   } catch (e) {
+    if (typeof GameHost !== "undefined") GameHost.storage.blockWrites(SAVE_KEY, "存档格式无法读取，已保留原存档；本次进度暂不保存。");
     return defaultSave();
   }
 }
 
 function saveNow(st) {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) { /* 隐私模式等场景忽略 */ }
+  try {
+    const snapshot = JSON.stringify(st);
+    if (typeof GameHost !== "undefined") return GameHost.storage.setItem(SAVE_KEY, snapshot);
+    localStorage.setItem(SAVE_KEY, snapshot);
+  } catch (e) { /* 隐私模式等场景忽略 */ }
 }

@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "",
+  "name": "钓鱼大师 · 挑战世界篇",
+  "tags": ["游戏", "钓鱼", "休闲"],
+  "version": "1.0.0",
+  "entry": "index.html",
+  "script": "app.js",
+  "style": "app.css",
+  "permissions": ["storage.read", "storage.write", "theme.read", "fullscreen", "audio.webAudio", "files.save"],
+  "media": {}
+}

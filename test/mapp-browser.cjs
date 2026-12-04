@@ -1,0 +1,207 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const http = require("node:http");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const root = path.resolve(__dirname, "..");
+const saveKey = "fishing-laole-save-v1";
+let checks = 0;
+function check(value, label) { assert(value, label); checks++; console.log("PASS " + label); }
+
+// Local contract double only: this is not the platform sandbox or its security runtime.
+function installHost() {
+  const fixture = globalThis.__fixture;
+  const state = globalThis.__host = { ready: 0, readyWhileLoading: false, reads: [], writes: [], saves: [], fullscreen: [], unsubscribed: false, violations: [], textureUploads: 0 };
+  addEventListener("securitypolicyviolation", event => state.violations.push(event.violatedDirective + ":" + event.blockedURI));
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const grants = new Set(fixture.permissions);
+  let themeListener;
+  state.changeTheme = value => themeListener?.({ mode: "light", reducedMotion: value, locale: "zh_CN", viewport: { width: innerWidth, height: innerHeight } });
+  const getAsset = async name => {
+    state.reads.push(name);
+    if (fixture.failAssets) throw Object.assign(new Error("asset unavailable"), { code: "ASSET_NOT_FOUND" });
+    return await globalThis.__readAsset(name);
+  };
+  const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (...args) {
+    const context = nativeGetContext.apply(this, args);
+    if (context && /webgl/.test(args[0]) && !context.__observed) {
+      context.__observed = true;
+      const upload = context.texImage2D;
+      context.texImage2D = function (...values) { state.textureUploads++; return upload.apply(this, values); };
+    }
+    return context;
+  };
+  const sdk = {
+    ready: Promise.resolve(),
+    permissions: { has: name => grants.has(name) },
+    lifecycle: { ready: async () => { state.ready++; state.readyWhileLoading = !!document.getElementById("mappLoading"); } },
+    assets: {
+      readJson: async name => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(await getAsset(name)), ch => ch.charCodeAt(0)))),
+      readBytes: async name => Uint8Array.from(atob(await getAsset(name)), ch => ch.charCodeAt(0)),
+    },
+    localStorage: {
+      getItem: async key => { await delay(120); if (fixture.failRead) throw new Error("storage unavailable"); return fixture.saved[key] ?? null; },
+      setItem: async (key, value) => { await delay(20); state.writes.push({ key, value }); await globalThis.__writeSave(key, value); },
+    },
+    theme: {
+      get: async () => ({ mode: "light", reducedMotion: false, locale: "zh_CN", viewport: { width: innerWidth, height: innerHeight } }),
+      onChange: listener => { themeListener = listener; return () => { themeListener = null; state.unsubscribed = true; }; },
+    },
+    fullscreen: {
+      request: async () => { state.fullscreen.push("request"); if (state.cancelFullscreen) throw Object.assign(new Error("cancelled"), { code: "USER_CANCELLED" }); return { active: true }; },
+      exit: async () => { state.fullscreen.push("exit"); return { active: false }; },
+    },
+    files: { save: async (name, bytes) => { if (state.cancelExport) throw Object.assign(new Error("cancelled"), { code: "USER_CANCELLED" }); state.saves.push({ name, size: bytes.length, signature: [...bytes.slice(0, 8)] }); } },
+  };
+  Object.defineProperty(globalThis, "miniApp", { value: Object.freeze(sdk), configurable: false, writable: false });
+  Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("Native storage forbidden in platform mode"); } });
+  document.documentElement.requestFullscreen = () => { throw new Error("Native fullscreen forbidden"); };
+  document.exitFullscreen = () => { throw new Error("Native fullscreen forbidden"); };
+  HTMLAnchorElement.prototype.click = () => { throw new Error("Native download forbidden"); };
+}
+
+(async () => {
+  const { buildMapp, sdkPack } = await import(pathToFileURL(path.join(root, "tools/build-mapp.mjs")));
+  const build = await buildMapp();
+  check(build.manifest.id === "", "release build never invents an application ID");
+  check(build.report.images === 65 && build.report.uncompressedBytes < 8 * 1024 ** 2, "all runtime art is extracted within package limits");
+  check(!/data:image\//.test(build.files["app.js"]), "runtime entry has no embedded image data");
+  const pack = await sdkPack();
+  const output = path.join(root, ".test-artifacts/mapp");
+  // Test-only UUIDv7, never written into a release manifest or offered for upload.
+  const packed = await pack({ manifest: { ...build.manifest, id: "00000000-0000-7000-8000-000000000001" }, files: build.files, outputDirectory: path.join(output, "test-only-package") });
+  check(packed.size < 32 * 1024 ** 2, "official SDK validates and packages the test fixture");
+  const index = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body>${build.files["index.html"]}<script src="/host-fixture.js"></script><script src="/app.js"></script></body></html>`;
+  const server = http.createServer((request, response) => {
+    const file = request.url.slice(1);
+    const data = file === "" ? index : file === "host-fixture.js" ? `(${installHost})();` : ["app.js", "app.css"].includes(file) ? build.files[file] : null;
+    if (!data) { response.writeHead(404); response.end(); return; }
+    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'");
+    response.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html; charset=utf-8");
+    response.end(data);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const results = [];
+  async function openCase(name, options = {}) {
+    const context = await browser.newContext({ viewport: options.mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: !!options.mobile });
+    const errors = [];
+    const saved = options.saved || { [saveKey]: JSON.stringify({ coins: 4000, rodLv: 1, fish: { minnow: { n: 1, maxW: .1 } } }) };
+    const permissions = options.permissions || build.manifest.permissions;
+    await context.exposeBinding("__readAsset", (_, file) => {
+      assert(build.manifest.assets.includes(file), "undeclared asset: " + file);
+      return Buffer.from(build.files[file]).toString("base64");
+    });
+    await context.exposeBinding("__writeSave", (_, key, value) => { saved[key] = value; });
+    await context.addInitScript(value => { globalThis.__fixture = value; }, { saved, permissions, failRead: !!options.failRead, failAssets: !!options.failAssets });
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    await page.goto(url);
+    if (!options.failAssets) await page.waitForFunction(() => !document.getElementById("mappLoading"));
+    return { name, context, page, errors, saved };
+  }
+  async function enter(page) { await page.locator("#titleStart").click(); await page.locator("#titleOverlay").waitFor({ state: "hidden" }); }
+  async function finish(test) {
+    const state = await test.page.evaluate(() => ({ violations: __host.violations, ready: __host.ready, reads: __host.reads.length }));
+    check(state.ready === 1, test.name + ": lifecycle signaled exactly once");
+    check(!state.violations.length && !test.errors.length, test.name + ": no CSP or runtime errors " + JSON.stringify({ violations: state.violations, errors: test.errors }));
+    results.push({ name: test.name, ...state, errors: test.errors });
+    await test.context.close();
+  }
+  try {
+    const desktop = await openCase("desktop");
+    const page = desktop.page;
+    check(await page.evaluate(() => __host.readyWhileLoading && __host.reads.length === 67), "loading screen releases host before asynchronous asset loads");
+    await page.waitForFunction(() => document.getElementById("coinText").textContent === "4,000");
+    check(await page.locator("#coinText").textContent() === "4,000", "slow platform storage restores coins before title controls unlock");
+    await enter(page);
+    await page.waitForFunction(() => __host.textureUploads > 4);
+    check(await page.evaluate(() => [...document.images].every(image => image.complete && image.naturalWidth > 0)), "scene and interface images load from Blob URLs");
+    await page.screenshot({ path: path.join(output, "desktop.png") });
+    await page.locator('[data-tab="shop"]').click();
+    await page.locator('[data-type="rod"][data-idx="2"]').click();
+    await page.waitForFunction(() => __host.writes.some(write => write.key === "fishing-laole-save-v1" && JSON.parse(write.value).rodLv === 2));
+    check(JSON.parse(desktop.saved[saveKey]).rodLv === 2, "rod purchase persists via SDK storage");
+    await page.locator('[data-tab="fish"]').click();
+    await page.evaluate(() => __host.changeTheme(true));
+    check(await page.locator("body").evaluate(el => el.classList.contains("reduce-motion")), "platform reduced-motion changes update the game");
+    await page.evaluate(() => __host.changeTheme(false));
+    await page.locator("#fullscreenBtn").click();
+    check(await page.locator("#fullscreenBtn").getAttribute("aria-pressed") === "true", "fullscreen enters through the SDK");
+    await page.locator("#fullscreenBtn").click();
+    check(await page.locator("#fullscreenBtn").getAttribute("aria-pressed") === "false", "fullscreen exits through the SDK");
+    await page.locator("#fullscreenBtn").click();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.getElementById("fullscreenBtn").getAttribute("aria-pressed") === "false");
+    check(await page.evaluate(() => __host.fullscreen.at(-1) === "exit"), "Escape waits for SDK exit before updating fullscreen state");
+    await page.evaluate(() => { __host.cancelFullscreen = true; });
+    await page.locator("#fullscreenBtn").click();
+    check(await page.locator("#fullscreenBtn").getAttribute("aria-pressed") === "false", "cancelled fullscreen request does not report success");
+    await page.locator("#locationToggle").click();
+    await page.locator("#openWorldMapBtn").click();
+    check(await page.locator(".wmap-pin").evaluateAll(pins => pins.length === 7 && pins.every(pin => pin.style.left && pin.style.top)), "world map positions survive inline-style restrictions");
+    await page.keyboard.press("Escape");
+    await page.locator('[data-tab="book"]').click();
+    await page.locator("#exportPosterBtn").click();
+    await page.waitForFunction(() => __host.saves.length === 1);
+    check(await page.evaluate(() => __host.saves[0].size > 100000 && __host.saves[0].signature.join(",") === "137,80,78,71,13,10,26,10"), "poster exports valid PNG bytes through SDK files.save");
+    await page.evaluate(() => { __host.cancelExport = true; });
+    await page.locator("#exportPosterBtn").click();
+    await page.waitForFunction(() => !document.getElementById("exportPosterBtn").disabled);
+    check(await page.evaluate(() => __host.saves.length === 1), "cancelled export leaves the previous export count intact");
+    await page.locator('[data-specimen="minnow"]').click();
+    check(await page.locator(".wr-normal").evaluate(el => !!el.style.width), "specimen size ruler is laid out under strict CSP");
+    await page.keyboard.press("Escape");
+    await page.locator('[data-tab="ach"]').click();
+    check(await page.locator(".ach-fill").evaluateAll(bars => bars.every(bar => !!bar.style.width)), "achievement progress bars use permitted CSSOM updates");
+    await page.locator('[data-tab="fish"]').click();
+    const action = await page.locator("#actionBtn").boundingBox();
+    await page.mouse.move(action.x + action.width / 2, action.y + action.height / 2); await page.mouse.down();
+    await page.waitForTimeout(380); await page.mouse.up();
+    await page.waitForFunction(() => document.getElementById("sceneWrap").dataset.phase === "wait");
+    await page.locator("#actionBtn").click();
+    await page.waitForFunction(() => document.getElementById("sceneWrap").dataset.phase === "retrieve");
+    check(true, "cast and visible line retrieval work in the built IIFE");
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    check(await page.locator("#pauseOverlay").isVisible(), "host focus loss pauses active retrieval");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+    check(await page.evaluate(() => __host.unsubscribed), "leaving the game cancels its platform theme subscription");
+    await finish(desktop);
+
+    const mobile = await openCase("mobile", { mobile: true });
+    await enter(mobile.page);
+    check(await mobile.page.evaluate(() => document.getElementById("gameShell").classList.contains("is-rotated") && document.documentElement.scrollWidth <= innerWidth), "portrait phone still renders a landscape game without page overflow");
+    await mobile.page.screenshot({ path: path.join(output, "mobile-landscape.png") });
+    await finish(mobile);
+
+    for (const option of [
+      { name: "denied permissions", permissions: [] },
+      { name: "failed storage read", failRead: true },
+      { name: "corrupt save", saved: { [saveKey]: "broken JSON" } },
+    ]) {
+      const test = await openCase(option.name, option);
+      await enter(test.page);
+      await test.page.locator("#settingsToggle").click();
+      check(await test.page.locator("#hostStorageStatus").isVisible(), option.name + ": storage status is visible in settings");
+      await test.page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+      await test.page.waitForTimeout(70);
+      check(await test.page.evaluate(() => __host.writes.every(write => write.key !== "fishing-laole-save-v1")), option.name + ": no default save overwrites previous progress");
+      await finish(test);
+    }
+    const failure = await openCase("asset failure", { failAssets: true });
+    await failure.page.waitForFunction(() => document.getElementById("mappLoading").getAttribute("role") === "alert");
+    check(await failure.page.locator("#mappLoading").textContent() === "游戏加载失败，请重新打开。", "asset failure replaces loading with a readable error");
+    check(await failure.page.evaluate(() => __host.ready === 1), "asset failure still releases the platform loading state");
+    await failure.context.close();
+    await fs.writeFile(path.join(output, "verification.json"), JSON.stringify({ checks, testZipBytes: packed.size, actualPlatformSandbox: false, results }, null, 2));
+    console.log(`MAPP BROWSER: ${checks} checks passed; test ZIP ${packed.size} bytes. Real platform sandbox not tested.`);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -98,9 +98,10 @@ const Scene = {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
     if (window.ResizeObserver) {
-      try { new ResizeObserver(() => this.resize()).observe(canvas); } catch (_) { /* ignore */ }
+      try { this._observer = new ResizeObserver(() => this.resize()); this._observer.observe(canvas); } catch (_) { /* ignore */ }
     }
-    window.addEventListener("resize", () => this.resize());
+    this._onResize = () => this.resize();
+    window.addEventListener("resize", this._onResize);
     this.resize();
     this.last = performance.now();
     const loop = (now) => {
@@ -115,6 +116,12 @@ const Scene = {
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
+  },
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    this._observer?.disconnect();
+    window.removeEventListener("resize", this._onResize);
   },
 
   computeLayout() {

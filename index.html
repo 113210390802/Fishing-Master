@@ -57,6 +57,7 @@
           <div class="setting-row"><span>减少镜头晃动</span><button id="reduceMotionBtn" class="setting-toggle" type="button" aria-label="镜头舒适模式" aria-pressed="false"><span class="toggle-track" aria-hidden="true"></span></button></div>
           <div class="setting-row"><span>音效</span><button id="muteBtn" class="hud-button" type="button" title="音效开关 (M)" aria-label="切换音效" aria-pressed="true">🔊</button></div>
           <p class="menu-note">空格抛竿 / 收线 · 方向键控竿</p>
+          <p id="hostStorageStatus" class="menu-note hidden" role="status"></p>
         </div>
         <div class="scene-topline"><div id="comboBadge" class="hidden"></div><div id="statusTip" role="status" aria-live="polite">按住蓄力，松手抛出</div></div>
         <div id="biteCountdown" class="hidden" aria-hidden="true"><span>鱼上钩了</span><i><b id="biteCountdownFill"></b></i><small>现在提竿 !</small></div>
@@ -87,6 +88,6 @@
   <div class="title-card"><div class="title-logo" aria-hidden="true">◒</div><h1 class="title-name">钓鱼大师<span>WORLD TOUR</span></h1><div id="titleFishPreview" class="title-fish-preview" aria-hidden="true"></div><button id="titleStart" class="bigbtn" type="button">开始垂钓 <span aria-hidden="true">↗</span></button><button id="titleBook" class="title-second" type="button">查看图鉴 <span aria-hidden="true">→</span></button><div class="title-save" id="titleSaveInfo"></div></div>
 </div>
 </div>
-<script src="js/viewport.js"></script><script src="js/data.js"></script><script src="js/art-bundle.js"></script><script src="js/fish-art.js"></script><script src="assets/vendor/three.min.js"></script><script src="js/angler-assets.js"></script><script src="js/tackle-rig.js"></script><script src="js/audio.js"></script><script src="js/scene.js"></script><script src="js/storage.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script><script src="js/main.js"></script>
+<script src="js/host.js"></script><script src="js/viewport.js"></script><script src="js/data.js"></script><script src="js/art-bundle.js"></script><script src="js/fish-art.js"></script><script src="assets/vendor/three.min.js"></script><script src="js/angler-assets.js"></script><script src="js/tackle-rig.js"></script><script src="js/audio.js"></script><script src="js/scene.js"></script><script src="js/storage.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script><script src="js/main.js"></script>
 </body>
 </html>

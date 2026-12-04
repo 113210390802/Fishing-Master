@@ -10,6 +10,7 @@ const TackleRig = (() => {
   let dark, metal, accent, blankMaterial, gripMaterial, handMaterial;
   let width=0,height=0, stamp='', grip=V(), axis=V(), down=V(), side=V(), end=V(), bend=V();
   let view;
+  let disposed = false;
   let tipResult={x:0,y:0,bx:0,by:0,arch:0};
   const rodLength=1.72, buttLength=.29;
   const referenceAspect=362/420, referenceFov=52;
@@ -99,6 +100,7 @@ const TackleRig = (() => {
     const loader=new T.TextureLoader();
     handMaterial=new T.MeshStandardMaterial({roughness:.86,metalness:0});
     const loading=Promise.all([loader.loadAsync(ANGLER_ASSETS.color),loader.loadAsync(ANGLER_ASSETS.normal)]).then(([color,normal])=>{
+      if(disposed){color.dispose();normal.dispose();return;}
       color.colorSpace=T.SRGBColorSpace;color.flipY=false;normal.flipY=false;
       handMaterial.map=color;handMaterial.normalMap=normal;handMaterial.normalScale.set(.55,.55);handMaterial.needsUpdate=true;
       api.ready=true;
@@ -257,6 +259,20 @@ const TackleRig = (() => {
     return tipResult;
   };
   api.projectAt = k => project(pointAt(-buttLength+(rodLength+buttLength)*k));
+  api.dispose = () => {
+    disposed=true;api.ready=false;
+    const resources=new Set();
+    world?.traverse(object=>{
+      if(object.geometry)resources.add(object.geometry);
+      if(object.skeleton)resources.add(object.skeleton);
+      for(const material of [].concat(object.material||[])) {
+        resources.add(material);
+        for(const value of Object.values(material))if(value?.isTexture)resources.add(value);
+      }
+    });
+    for(const resource of resources)resource.dispose();
+    renderer?.dispose();
+  };
   api.draw = (ctx,s) => {
     if(!api.ready)return false;
     renderer.render(world,camera);ctx.drawImage(renderer.domElement,0,0,width,height);

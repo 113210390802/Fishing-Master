@@ -1,0 +1,13 @@
+/* Platform-specific chrome; the water, tackle and fish keep their original art. */
+#mappLoading {
+  position: fixed; inset: 0; z-index: 9999;
+  display: grid; place-content: center; text-align: center;
+  padding: 24px; background: #102727; color: #e4eeea;
+  font: 16px/1.7 "Microsoft YaHei", system-ui, sans-serif;
+}
+#hostStorageStatus { color: #cfa96c; }
+:root[data-host-theme="light"] { color-scheme: light; }
+[data-host-theme="light"] #topbar { background: #e9eee5; --text: #263f36; --muted: #536d63; --gold-bright: #72531f; color: var(--text); }
+[data-host-theme="light"] #topbar .brand-name { color: #263f36; }
+[data-host-theme="light"] #topbar .tab { color: #536d63; }
+[data-host-theme="light"] #topbar .tab.active { color: #263f36; }

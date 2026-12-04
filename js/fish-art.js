@@ -8,6 +8,10 @@ const FishArt = (() => {
   const imageCache = new Map();
   const shadowCache = new Map();
   const decodeTasks = [];
+  function artworkURL(canvas, type, quality) {
+    const uri = canvas.toDataURL(type, quality);
+    return typeof GameHost !== "undefined" ? GameHost.imageURL(uri) : uri;
+  }
 
   const bundle = typeof ART_BUNDLE !== "undefined" ? ART_BUNDLE : { scenes: {}, specimens: {}, dims: {} };
 
@@ -318,7 +322,7 @@ const FishArt = (() => {
       const ctx = c.getContext("2d");
       if (ctx) {
         draw(ctx, item, width / 2, height / 2, Math.min(width * 0.88, height * 1.32), phase, options);
-        const out = c.toDataURL("image/png");
+        const out = artworkURL(c, "image/png");
         imageCache.set(key, out);
         return out;
       }
@@ -359,7 +363,7 @@ const FishArt = (() => {
       drawShopBait(ctx, idx, S);
     }
 
-    const uri = c.toDataURL("image/webp", 0.9);
+    const uri = artworkURL(c, "image/webp", 0.9);
     equipCache.set(key, uri);
     return uri;
   }
@@ -726,7 +730,7 @@ const FishArt = (() => {
     ctx.fillRect(-7.5, -5, 15, 6);
     ctx.restore();
 
-    cachedCrest = c.toDataURL("image/webp", 0.92);
+    cachedCrest = artworkURL(c, "image/webp", 0.92);
     return cachedCrest;
   }
 
@@ -747,7 +751,7 @@ const FishArt = (() => {
       ? im.naturalWidth * 0.08
       : (im.naturalWidth - side) * 0.5;
     ctx.drawImage(im, Math.max(0, focusX), 0, side, side, 0, 0, S, S);
-    const uri = c.toDataURL("image/webp", 0.86);
+    const uri = artworkURL(c, "image/webp", 0.86);
     locThumbCache.set(locId, uri);
     return uri;
   }
@@ -891,7 +895,7 @@ const FishArt = (() => {
       ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
     }
 
-    const uri = c.toDataURL("image/webp", 0.9);
+    const uri = artworkURL(c, "image/webp", 0.9);
     achCache.set(key, uri);
     return uri;
   }

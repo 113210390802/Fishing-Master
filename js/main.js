@@ -1,7 +1,8 @@
 "use strict";
 /* ===== 目标！钓鱼大师：挑战世界篇 · 启动与双端输入绑定 (PC 键鼠 + 手机触屏) ===== */
 
-(function () {
+(async function () {
+  await GameHost.ready;
   initGame();
   const canvas = document.getElementById("sceneCanvas");
   Scene.init(canvas);
@@ -181,17 +182,20 @@
 
   const fullscreenBtn = document.getElementById("fullscreenBtn");
   if (fullscreenBtn) {
-    const syncFullscreen = () => fullscreenBtn.setAttribute("aria-pressed", String(!!document.fullscreenElement));
+    const syncFullscreen = () => fullscreenBtn.setAttribute("aria-pressed", String(GameHost.fullscreenActive));
     fullscreenBtn.addEventListener("click", async () => {
+      if (fullscreenBtn.disabled) return;
+      fullscreenBtn.disabled = true;
       try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen();
-        else ui.toast("当前浏览器不支持全屏");
-        if (document.fullscreenElement && GameViewport.mobile && screen.orientation?.lock) {
+        const active = await GameHost.toggleFullscreen();
+        if (!GameHost.embedded && active && GameViewport.mobile && screen.orientation?.lock) {
           try { await screen.orientation.lock("landscape"); } catch (_) { /* CSS landscape surface remains available. */ }
         }
-      } catch (_) {
-        ui.toast("无法切换全屏");
+      } catch (error) {
+        if (error.code !== "USER_CANCELLED") ui.toast(error.code === "PERMISSION_DENIED" ? "全屏权限未开放" : "无法切换全屏");
+      } finally {
+        fullscreenBtn.disabled = false;
+        syncFullscreen();
       }
     });
     document.addEventListener("fullscreenchange", syncFullscreen);
@@ -202,19 +206,20 @@
   const motionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const motionKey = "fishing-reduced-motion";
   let motionOverride = null;
-  try { motionOverride = localStorage.getItem(motionKey); } catch (_) { /* ignore */ }
+  motionOverride = GameHost.storage.getItem(motionKey);
   function syncMotion() {
-    const reduced = motionOverride === null ? !!motionPreference?.matches : motionOverride === "1";
+    const reduced = motionOverride === null ? (GameHost.reducedMotion ?? !!motionPreference?.matches) : motionOverride === "1";
     document.body.classList.toggle("reduce-motion", reduced);
     Scene.setReducedMotion?.(reduced);
     reduceMotionBtn?.setAttribute("aria-pressed", String(reduced));
   }
   reduceMotionBtn?.addEventListener("click", () => {
     motionOverride = document.body.classList.contains("reduce-motion") ? "0" : "1";
-    try { localStorage.setItem(motionKey, motionOverride); } catch (_) { /* ignore */ }
+    GameHost.storage.setItem(motionKey, motionOverride);
     syncMotion();
   });
   motionPreference?.addEventListener?.("change", syncMotion);
+  const unsubscribeTheme = GameHost.onThemeChange(syncMotion);
   syncMotion();
 
   /* ---------- 商店与页签 ---------- */
@@ -249,7 +254,27 @@
     syncPause();
     if (document.hidden) saveNow(S);
   });
+  window.addEventListener("pagehide", (event) => {
+    finishInput(true);
+    setGamePaused(true);
+    saveNow(S);
+    AudioFX.ctx?.suspend().catch(() => {});
+    if (event.persisted) return;
+    clearTimers();
+    G.chargeFrame = G.fightFrame = null;
+    clearTimeout(ui._resultTimer);
+    for (const key of ["_coinRaf", "_biteRaf", "_weightRaf"]) cancelAnimationFrame(ui[key]);
+    unsubscribeTheme();
+    motionPreference?.removeEventListener?.("change", syncMotion);
+    Scene.dispose();
+    GameViewport.dispose();
+    TackleRig.dispose();
+    AudioFX.ctx?.close().catch(() => {});
+    GameHost.dispose();
+  });
+  window.addEventListener("pageshow", (event) => { if (event.persisted) { focused = document.hasFocus(); syncPause(); } });
 
   syncPause();
   checkAchievements();
-})();
+  await GameHost.finishLoading();
+})().catch(GameHost.fail);

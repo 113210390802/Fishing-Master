@@ -8,6 +8,7 @@ const AudioFX = {
 
   /* 必须在用户手势中调用(标题屏点击 / 首次按下) */
   unlock() {
+    if (typeof GameHost !== "undefined" && !GameHost.has("audio.webAudio")) return;
     if (this.ctx) {
       if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
       this._syncAmbience();

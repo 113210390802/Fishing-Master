@@ -33,6 +33,10 @@ const GameViewport = (() => {
 
   window.addEventListener("resize", sync);
   touch.addEventListener?.("change", sync);
+  api.dispose = () => {
+    window.removeEventListener("resize", sync);
+    touch.removeEventListener?.("change", sync);
+  };
   sync();
   return api;
 })();

@@ -207,6 +207,7 @@ function scheduleWait() {
   const base = 2800 + Math.random() * 4200;
   const delay = Math.max(1400, base * (1 - RODS[S.rodLv].waitCut) * W.biteMul * (G.deep ? 1.06 : 0.92));
   G.target = rollCatch(S.curLoc, G.deep, G.weather);
+  if (typeof FishArt !== "undefined" && FishArt.preload) FishArt.preload(G.target);
   if (delay > 2400 && Math.random() < 0.4) { // 假咬钩陷阱
     const at = Math.max(600, delay - 700 - Math.random() * 900);
     setGameTimer("nibble", at, () => {
@@ -526,6 +527,8 @@ function breakCombo() {
 
 /* ---------- 跑鱼 (含拉爆鱼竿 / 切线 / 人力耗尽三种真实结局) ---------- */
 function escapeFish(msg, reason) {
+  // 搏鱼时已看到鱼名：记为「待发现」，图鉴里露出名字但仍保持剪影
+  if (G.state === STATE.REEL && G.target?.id) { S.seen = S.seen || {}; S.seen[G.target.id] = true; }
   ++G.castToken;
   clearTimers();
   G.state = STATE.IDLE;
@@ -602,6 +605,8 @@ function winCatch() {
     const rec = S.fish[item.id] || { n: 0, maxW: 0 };
     const isNew = rec.n === 0;
     const { weight: w, isHuge } = encounter;
+    const prevMaxW = rec.maxW || 0;
+    const isRecord = !isNew && w > prevMaxW;
     rec.n++;
     if (w > rec.maxW) rec.maxW = w;
     S.fish[item.id] = rec;
@@ -615,7 +620,7 @@ function winCatch() {
       S.totals.turtleFreed++;
       gain = 150; title = "遇见海洋守护神绿海龟!"; btn = "温柔放生海龟 🐢";
     }
-    p = { item, kind: item.special || "fish", isNew, isHuge, w, gain, title, btn, flavor: item.flavor, mult: item.special ? 1 : mult };
+    p = { item, kind: item.special || "fish", isNew, isHuge, isRecord, prevMaxW, w, gain, title, btn, flavor: item.flavor, mult: item.special ? 1 : mult };
   }
 
   Scene.caught(item.rarity, item, encounter, landingPose);
@@ -628,7 +633,7 @@ function winCatch() {
 
   G.pendingResult = p;
   ui.showResult(p);
-  saveNow(S);
+  saveNow(S, { immediate: !!item.boss });
 }
 
 function gameConfirmResult(p) {
@@ -659,6 +664,35 @@ function gameConfirmResult(p) {
 }
 
 /* ---------- 成就 ---------- */
+function buyOrEquipSkin(slot, skinId) {
+  if (!SKINS[slot]) return false;
+  const skin = SKINS[slot].find((s) => s.id === skinId);
+  if (!skin) return false;
+  S.ownedSkins = S.ownedSkins || { rod: { default: true }, glove: { default: true }, float: { default: true } };
+  S.ownedSkins[slot] = S.ownedSkins[slot] || { default: true };
+  S.curSkin = S.curSkin || { rod: "default", glove: "default", float: "default" };
+  const owned = !!S.ownedSkins[slot][skin.id];
+  if (!owned) {
+    if (S.coins < skin.price) {
+      ui.toast("金币不足，还差 " + (skin.price - S.coins).toLocaleString() + " 🪙");
+      return false;
+    }
+    S.coins -= skin.price;
+    S.ownedSkins[slot][skin.id] = true;
+    S.curSkin[slot] = skin.id;
+    AudioFX.ach?.();
+    ui.toast("✨ 已解锁并装备「" + skin.name + "」");
+  } else {
+    S.curSkin[slot] = skin.id;
+    AudioFX.click?.();
+    ui.toast("已切换外观「" + skin.name + "」");
+  }
+  ui.refreshTop(S);
+  ui.renderShop(S);
+  saveNow(S);
+  return true;
+}
+
 function claimCollectionReward(loc,target) {
   if (!COLLECTION_STEPS.includes(target) || !LOCATIONS.some(l=>l.id===loc)) return false;
   const key = collectionMilestoneKey(loc,target);

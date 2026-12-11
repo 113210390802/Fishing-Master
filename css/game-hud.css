@@ -278,3 +278,110 @@ body.mobile-landscape #gameShell.is-rotated { left: 100%; transform-origin: 0 0;
   .mobile-landscape #fightMeta { font-size: 8px; }
   .mobile-landscape #fightbar #fightHint { padding-top: 4px; margin-top: 5px; }
 }
+
+/* ===== 图鉴逐条解锁：未收录条目只显示剪影 ===== */
+.fcard.undiscovered .fish-art.silhouette,
+.fcard.undiscovered:hover .fish-art.silhouette { filter: brightness(0) opacity(.28); transform: none; }
+.fcard.state-unknown .fc-name { color: #8d927e; letter-spacing: 3px; }
+.fcard.state-unknown .fc-meta { color: #9a9e8b; }
+.fc-state.unknown { color: #8f927f; background: #a8ab8810; border-style: dashed; }
+.fc-state.spotted { color: #9a6a1f; background: #e5b25a22; border-color: #d4a04f66; font-weight: 600; }
+.specimen-fish-art.silhouette { filter: brightness(0) opacity(.26); }
+.specimen-art.locked { background: radial-gradient(ellipse at 50% 48%, #f6f3ea 8%, #e6e1d0 70%), #e2dccb; }
+
+/* ===== 精简渔获结算卡 ===== */
+#resultCard.compact { width: min(318px, 100%); padding: 14px 18px 14px; border-radius: 13px; }
+#resultCard.compact .r-title { font-size: 10px; letter-spacing: 2px; }
+#resultCard.compact .result-art { position: relative; margin: 6px -4px 4px; padding: 6px 4px; border: 0; }
+#resultCard.compact .r-fish-art { width: 100%; max-width: 230px; height: min(108px, 17svh); }
+#resultCard.compact .r-name { font-size: 20px; letter-spacing: 2px; line-height: 1.25; }
+#resultCard.compact .r-badges { gap: 4px; margin: 6px 0 4px; }
+#resultCard.compact .badge { font-size: 9px; padding: 2px 7px; border-radius: 10px; color: #fff; }
+#resultCard.compact .badge.new { background: linear-gradient(110deg, #d8452f, #ee8a32); box-shadow: 0 0 10px rgba(238, 120, 50, .45); letter-spacing: .5px; }
+#resultCard.compact .badge.record { background: linear-gradient(110deg, #b8862a, #e2b54a); color: #2d230c; }
+#resultCard.compact .badge.huge { background: #8c6239; }
+#resultCard.compact .r-stats { display: flex; justify-content: center; align-items: baseline; gap: 16px; margin-top: 4px; }
+#resultCard.compact .r-weight { margin: 0; font-size: 11px; }
+#resultCard.compact .r-weight b { font-size: 19px; font-variant-numeric: tabular-nums; }
+#resultCard.compact .r-gain { margin: 0; font-size: 17px; }
+#resultCard.compact .r-combo { margin-left: 5px; font-size: 10px; font-weight: 600; }
+#resultCard.compact .r-note { margin-top: 5px; font-size: 10.5px; color: #77806a; }
+#resultCard.compact .r-note.is-new { color: #c0452c; font-weight: 600; }
+#resultCard.compact .r-note.is-record { color: #9a6d16; font-weight: 600; }
+#resultCard.compact.is-record .r-weight b { color: #a8741a; }
+#resultCard.compact .bigbtn { min-height: 38px; margin-top: 10px; padding: 8px 14px; font-size: 13px; }
+.r-new-ribbon { position: absolute; top: 2px; left: 2px; z-index: 1; padding: 2px 8px; border-radius: 4px; background: linear-gradient(110deg, #d8452f, #ee8a32); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; transform: rotate(-6deg); box-shadow: 0 3px 10px rgba(216, 69, 47, .4); animation: newRibbonPop .45s ease-out; }
+@keyframes newRibbonPop { from { transform: rotate(-6deg) scale(1.8); opacity: 0; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .r-new-ribbon { animation: none; } }
+.mobile-landscape #resultCard.compact { width: min(300px, 100%); padding: 10px 14px 10px; }
+.mobile-landscape #resultCard.compact .r-fish-art { height: min(76px, 20vh); }
+.mobile-landscape #resultCard.compact .r-name { font-size: 17px; }
+.mobile-landscape #resultCard.compact .bigbtn { min-height: 36px; margin-top: 8px; }
+
+/* ===== 最大红鱼排行榜 & 云存档状态 ===== */
+.rank-header { align-items: flex-start; gap: 12px; }
+.rank-subrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rank-user-pill, .rank-sync-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 11px; border: 1px solid rgba(205, 224, 206, .18); background: rgba(16, 42, 42, .72); color: #dce8db; }
+.rank-user-pill.guest { color: #b7c9b8; }
+.rank-sync-pill { color: #e2cb8d; border-color: rgba(226, 203, 141, .28); }
+.rank-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rank-my-card { display: flex; align-items: center; gap: 16px; margin: 12px 0 16px; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(224, 152, 110, .35); background: linear-gradient(120deg, rgba(64, 30, 26, .55), rgba(16, 40, 38, .82)); }
+.rank-my-art { width: 84px; height: 54px; flex: 0 0 auto; display: grid; place-items: center; }
+.rank-boss-img { max-width: 84px; max-height: 54px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+.rank-empty-ico { font-size: 28px; opacity: .55; }
+.rank-my-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rank-my-info strong { font-size: 18px; color: #f6efe0; }
+.rank-my-info strong.muted { font-size: 14px; color: #b7c4b7; font-weight: 500; }
+.rank-my-info em { font-style: normal; color: #f1c46b; margin-left: 6px; }
+.rank-my-meta { font-size: 12px; color: #bdd0bd; }
+.rank-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 9px; background: rgba(16, 40, 39, .62); border: 1px solid rgba(196, 218, 198, .14); color: #bdd0bd; font-size: 12px; line-height: 1.6; }
+.rank-note.warn { color: #f3b59b; border-color: rgba(232, 128, 96, .35); }
+.rank-list { display: flex; flex-direction: column; gap: 8px; }
+.rank-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; background: rgba(14, 36, 36, .74); border: 1px solid rgba(196, 218, 198, .12); color: #e8efe6; }
+.rank-row.is-me { border-color: rgba(235, 194, 102, .55); background: rgba(44, 52, 34, .65); }
+.rank-row.top-1 { border-color: rgba(242, 200, 96, .55); }
+.rank-row.local-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.rank-row.is-locked { opacity: .72; }
+.rank-pos { text-align: center; font-weight: 700; font-size: 14px; color: #d8c38a; }
+.rank-player { display: flex; flex-direction: column; min-width: 0; }
+.rank-player b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-player small { font-size: 11px; color: #9ab3a3; }
+.rank-fish-cell { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #d5e2d5; }
+.rank-fish-cell small { display: block; font-size: 11px; color: #95ad9d; }
+.rank-row-fish { width: 44px; height: 28px; object-fit: contain; flex: 0 0 auto; }
+.rank-row-fish.silhouette { filter: brightness(0) invert(.65) opacity(.4); }
+.rank-weight { font-size: 15px; font-weight: 700; color: #f0c872; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 680px) {
+  .rank-row { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; padding: 9px 10px; }
+  .rank-fish-cell { grid-column: 2 / 4; font-size: 11px; }
+  .rank-row.local-row .rank-fish-cell { grid-column: auto; }
+  .rank-weight { grid-row: 1; grid-column: 3; font-size: 13px; }
+}
+
+/* ===== 钓具名铺：外观工坊（鱼竿涂装 / 手套皮肤 / 浮漂） ===== */
+.shop-skin-section { grid-column: 1 / -1; margin-top: 8px; }
+.skin-tabs { margin-bottom: 12px; }
+.skin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+.skin-swatch { width: 46px; height: 46px; border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: 1fr 14px; border: 1px solid rgba(255, 255, 255, .18); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); flex: 0 0 auto; }
+.skin-swatch i { display: block; width: 100%; height: 100%; }
+
+/* ===== 结算卡扫光流光特效（新鱼种 / 新纪录 / SSR / BOSS） ===== */
+#resultCard.compact.is-new,
+#resultCard.compact.is-record,
+#resultCard.compact.ssr,
+#resultCard.compact.boss-card { overflow: hidden; }
+#resultCard.compact.is-new::after,
+#resultCard.compact.is-record::after,
+#resultCard.compact.ssr::after,
+#resultCard.compact.boss-card::after {
+  content: ""; position: absolute; inset: -20% -60%; pointer-events: none;
+  background: linear-gradient(108deg, transparent 42%, rgba(255, 248, 210, .48) 50%, transparent 58%);
+  transform: translateX(-100%); animation: resultShimmer 1.35s ease-out .15s 1 forwards;
+}
+#resultCard.compact.boss-card::after {
+  background: linear-gradient(108deg, transparent 40%, rgba(255, 168, 122, .45) 48%, rgba(255, 242, 188, .55) 52%, transparent 60%);
+}
+@keyframes resultShimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  #resultCard.compact::after { display: none; }
+}

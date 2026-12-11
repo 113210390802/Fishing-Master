@@ -1,0 +1,17 @@
+name = "fishing-master-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# 可信论坛地址（用于拉取 <TRUSTED_ISSUER>/mini-app-api/jwks 验签，切勿信任令牌内未验签的地址）
+TRUSTED_ISSUER = "https://linux.do"
+# 平台分配的应用 UUIDv7（对应 JWT 的 app_id）
+EXPECTED_APP_ID = "01a2402a-75f4-7c8a-951e-ed26018fc051"
+# 本服务外部 HTTPS origin（对应 JWT 的 aud）
+EXPECTED_AUD = "https://fishing-master-api.lilingang68.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fishing-master-db"
+# 执行 `npx wrangler d1 create fishing-master-db` 后将输出的 database_id 填到这里
+database_id = "38f3556a-d14d-45eb-b740-7a2511b0ae7b"

@@ -4,8 +4,41 @@ const GameHost = (() => {
   const sdk = globalThis.miniApp || null;
   const cache = new Map(), readable = new Set(), blocked = new Set(), urls = new Set();
   const listeners = new Set();
+  const cloudListeners = new Set();
   let connected = false, writes = Promise.resolve(), readySent = false;
   let theme = null, unsubscribeTheme = null, fullscreenActive = false;
+  let currentUser = null;
+  let cloudStatus = { state: "offline", message: "本地存档", lastSyncAt: 0 };
+  let cloudQueue = Promise.resolve(), cloudTimer = null, pendingCloudSave = null;
+
+  function setCloudStatus(state, message, lastSyncAt) {
+    cloudStatus = { state, message, lastSyncAt: lastSyncAt ?? cloudStatus.lastSyncAt };
+    for (const fn of cloudListeners) { try { fn(cloudStatus); } catch (_) {} }
+  }
+  function normalizeUser(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = raw.id ?? raw.sub ?? null;
+    const username = typeof raw.username === "string" ? raw.username : "";
+    const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : username;
+    const avatarUrl = typeof raw.avatarUrl === "string" ? raw.avatarUrl : (typeof raw.avatar_url === "string" ? raw.avatar_url : "");
+    if (!id && !username && !name) return null;
+    return { id, username, name, avatarUrl };
+  }
+  async function httpJson(endpointName, options) {
+    if (!sdk || !has("network.request") || !sdk.http?.request) {
+      throw Object.assign(new Error("网络请求权限未开放"), { code: "PERMISSION_DENIED" });
+    }
+    const res = await sdk.http.request(endpointName, options || {});
+    const status = res?.status ?? 0;
+    let data = null;
+    if (res && typeof res.json === "object" && res.json !== null) data = res.json;
+    else if (typeof res?.body === "string" && res.body) { try { data = JSON.parse(res.body); } catch (_) { data = null; } }
+    else if (res && typeof res.body === "object" && res.body !== null) data = res.body;
+    if (status < 200 || status >= 300) {
+      throw Object.assign(new Error(data?.error || ("HTTP " + status)), { status, data });
+    }
+    return data;
+  }
 
   function has(permission) {
     return !sdk || (connected && sdk.permissions.has(permission));
@@ -72,7 +105,16 @@ const GameHost = (() => {
           unsubscribeTheme = sdk.theme.onChange(applyTheme);
         } catch (_) { /* Browser appearance preferences remain available. */ }
       })(),
+      (async () => {
+        if (!has("user.read") || !sdk.user?.getCurrent) return;
+        try {
+          currentUser = normalizeUser(await sdk.user.getCurrent());
+        } catch (_) { currentUser = null; }
+      })(),
     ]);
+    if (has("network.request")) {
+      setCloudStatus(currentUser ? "ready" : "guest", currentUser ? "云存档就绪" : "访客模式 · 登录后可同步云存档");
+    }
     if (!has("storage.write")) storageNotice("未获存档写入权限，本次进度暂不保存。");
   })();
 
@@ -101,19 +143,38 @@ const GameHost = (() => {
     flush: () => writes,
   };
 
+  const assetUrlCache = new Map(), assetInflight = new Map();
+  let assetActive = 0;
+  const assetWaiters = [];
+  async function withAssetSlot(fn) {
+    if (assetActive >= 8) await new Promise(resolve => assetWaiters.push(resolve));
+    assetActive++;
+    try { return await fn(); }
+    finally { assetActive--; const next = assetWaiters.shift(); if (next) next(); }
+  }
   async function assetImage(path) {
+    if (assetUrlCache.has(path)) return assetUrlCache.get(path);
+    if (assetInflight.has(path)) return assetInflight.get(path);
     const types = { webp: "image/webp", png: "image/png", jpg: "image/jpeg" };
     const type = types[path.split(".").pop()];
     if (!type) throw new Error("Unsupported image asset: " + path);
-    return objectURL(await sdk.assets.readBytes(path), type);
+    const task = withAssetSlot(async () => {
+      const url = objectURL(await sdk.assets.readBytes(path), type);
+      assetUrlCache.set(path, url);
+      return url;
+    }).finally(() => assetInflight.delete(path));
+    assetInflight.set(path, task);
+    return task;
   }
   async function readArt() {
     const art = await sdk.assets.readJson("data/art.json");
-    const images = [art.scenes, art.specimens].flatMap(group => Object.keys(group).map(key => ({ group, key })));
-    // Keep the bridge's outstanding binary requests bounded.
-    for (let i = 0; i < images.length; i += 8) {
-      await Promise.all(images.slice(i, i + 8).map(async ({ group, key }) => { group[key] = await assetImage(group[key]); }));
-    }
+    // Only pre-load the 7 small scene backdrops at startup; specimens load lazily on demand
+    // so remote CDN assets do not block first paint with hundreds of network requests.
+    const sceneKeys = Object.keys(art.scenes || {});
+    await Promise.all(sceneKeys.map(async key => {
+      try { art.scenes[key] = await assetImage(art.scenes[key]); } catch (_) {}
+    }));
+    art.lazy = true;
     return art;
   }
   async function readAngler() {
@@ -122,8 +183,61 @@ const GameHost = (() => {
     return angler;
   }
 
+  const cloud = {
+    get enabled() { return !!(sdk && connected && has("network.request") && sdk.http?.request); },
+    get canSync() { return this.enabled && !!currentUser; },
+    get status() { return cloudStatus; },
+    onStatusChange(fn) { cloudListeners.add(fn); return () => cloudListeners.delete(fn); },
+    async pullSave() {
+      if (!this.canSync) return null;
+      setCloudStatus("syncing", "正在同步云存档…");
+      try {
+        const data = await httpJson("getSave", {});
+        setCloudStatus("synced", data?.exists ? "已从云端同步" : "云端尚无存档", Date.now());
+        return data;
+      } catch (err) {
+        setCloudStatus("error", "云存档读取失败，已使用本地存档");
+        return null;
+      }
+    },
+    pushSave(saveObj, opts) {
+      if (!this.canSync || !saveObj) return Promise.resolve(false);
+      // Capture a plain snapshot immediately
+      pendingCloudSave = JSON.parse(JSON.stringify(saveObj));
+      const flush = () => {
+        if (cloudTimer) { clearTimeout(cloudTimer); cloudTimer = null; }
+        const snap = pendingCloudSave;
+        pendingCloudSave = null;
+        if (!snap) return Promise.resolve(true);
+        const profile = currentUser ? { username: currentUser.username, name: currentUser.name, avatarUrl: currentUser.avatarUrl } : null;
+        cloudQueue = cloudQueue.then(async () => {
+          setCloudStatus("syncing", "正在保存到云端…");
+          try {
+            const res = await httpJson("putSave", { json: { save: snap, profile } });
+            setCloudStatus("synced", "已同步云端", res?.updatedAt || Date.now());
+            return true;
+          } catch (_) {
+            setCloudStatus("error", "云端同步失败，进度已保存在本地");
+            return false;
+          }
+        });
+        return cloudQueue;
+      };
+      if (opts?.immediate) return flush();
+      if (cloudTimer) clearTimeout(cloudTimer);
+      cloudTimer = setTimeout(flush, 3500);
+      return cloudQueue;
+    },
+    async fetchBossLeaderboard(bossId) {
+      if (!this.enabled) return null;
+      return await httpJson("getBossLeaderboard", { query: { boss: bossId || "all" } });
+    },
+  };
+
   return {
-    embedded: !!sdk, ready, has, storage, rendered, readArt, readAngler,
+    embedded: !!sdk, ready, has, storage, rendered, readArt, readAngler, cloud,
+    loadAssetImage: (path) => sdk ? assetImage(path) : Promise.resolve(path),
+    get user() { return currentUser; },
     get reducedMotion() { return theme?.reducedMotion; },
     onThemeChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     get fullscreenActive() { return sdk ? fullscreenActive : !!document.fullscreenElement; },
@@ -174,10 +288,14 @@ const GameHost = (() => {
       await rendered();
     },
     dispose() {
+      if (cloudTimer) { clearTimeout(cloudTimer); cloudTimer = null; }
       unsubscribeTheme?.(); unsubscribeTheme = null;
       listeners.clear();
+      cloudListeners.clear();
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
+      assetUrlCache.clear();
+      assetInflight.clear();
     },
   };
 })();

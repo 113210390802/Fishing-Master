@@ -8,6 +8,8 @@ const TackleRig = (() => {
   let renderer, camera, world, rod, rightArm, leftArm;
   let blank, rotor, spool, crank, guideLine, guides, rightWrist, leftWrist;
   let dark, metal, accent, blankMaterial, gripMaterial, handMaterial;
+let baseHandImage = null, activeGloveSkinId = null;
+const gloveTexCache = new Map();
   let width=0,height=0, stamp='', grip=V(), axis=V(), down=V(), side=V(), end=V(), bend=V();
   let view;
   let rightGripOffset=null, lastGripTime=0;
@@ -103,6 +105,9 @@ const TackleRig = (() => {
     const loading=Promise.all([loader.loadAsync(ANGLER_ASSETS.color),loader.loadAsync(ANGLER_ASSETS.normal)]).then(([color,normal])=>{
       if(disposed){color.dispose();normal.dispose();return;}
       color.colorSpace=T.SRGBColorSpace;color.flipY=false;normal.flipY=false;
+      baseHandImage=color.image;
+      gloveTexCache.set("default",color);
+      activeGloveSkinId="default";
       handMaterial.map=color;handMaterial.normalMap=normal;handMaterial.normalScale.set(.55,.55);handMaterial.needsUpdate=true;
       api.ready=true;
     });
@@ -192,7 +197,7 @@ const TackleRig = (() => {
   api.prepare = (s,target) => {
     if(!api.ready)return null;
     const state=s.rodState(),tension=state.tension||0;
-    const key=[s.t,s.w,s.h,target.x,target.y,s.crankAngle,s.phase,!!s.catchFx,s.reducedMotion,s.snapFx?.kind,s.snapFx?.t,S.rodLv,S.lineLv].join('|');
+    const key=[s.t,s.w,s.h,target.x,target.y,s.crankAngle,s.phase,!!s.catchFx,s.reducedMotion,s.snapFx?.kind,s.snapFx?.t,S.rodLv,S.lineLv,S.curSkin?.rod,S.curSkin?.glove].join('|');
     if(key===stamp)return tipResult;stamp=key;
     if(width!==s.w||height!==s.h) {
       width=s.w;height=s.h;view=api.framing(width,height);
@@ -262,7 +267,55 @@ const TackleRig = (() => {
     linePositions.needsUpdate=true;guideLine.visible=!s.snapFx;
     const line=LINES[S.lineLv||0]||LINES[0],rgb=line.screenColor.match(/[\d.]+/g);
     guideLine.material.color.setRGB(+rgb[0]/255,+rgb[1]/255,+rgb[2]/255,T.SRGBColorSpace);
-    const colors=[0x253c37,0x30393c,0x334a55,0x282e38,0x263c48];blankMaterial.color.setHex(colors[S.rodLv]||colors[0]);
+    const colors=[0x253c37,0x30393c,0x334a55,0x282e38,0x263c48];
+    const rodSkin=typeof skinById==='function'?skinById('rod',S.curSkin?.rod):null;
+    if(rodSkin && rodSkin.id!=='default'){
+      blankMaterial.color.setHex(rodSkin.blank);
+      blankMaterial.roughness=rodSkin.roughness ?? .28;
+      blankMaterial.metalness=rodSkin.metalness ?? .55;
+      gripMaterial.color.setHex(rodSkin.grip);
+      dark.color.setHex(rodSkin.dark);
+      metal.color.setHex(rodSkin.metal);
+      accent.color.setHex(rodSkin.ring);
+    }else{
+      blankMaterial.color.setHex(colors[S.rodLv]||colors[0]);
+      blankMaterial.roughness=.38;blankMaterial.metalness=.35;
+      gripMaterial.color.setHex(0x242823);
+      dark.color.setHex(0x242b2d);
+      metal.color.setHex(0xaeb5b4);
+      accent.color.setHex(0x8b9276);
+    }
+    const gloveId=S.curSkin?.glove || 'default';
+    if(baseHandImage && gloveId!==activeGloveSkinId && typeof skinById==='function'){
+      activeGloveSkinId=gloveId;
+      let tex=gloveTexCache.get(gloveId);
+      if(!tex){
+        const gSkin=skinById('glove',gloveId);
+        const c=document.createElement('canvas');
+        c.width=baseHandImage.naturalWidth||baseHandImage.width;
+        c.height=baseHandImage.naturalHeight||baseHandImage.height;
+        const g=c.getContext('2d');
+        g.drawImage(baseHandImage,0,0,c.width,c.height);
+        if(gSkin?.tint){
+          const px=g.getImageData(0,0,c.width,c.height),d=px.data;
+          const hex=parseInt(gSkin.tint.slice(1),16);
+          const tr=(hex>>16)&255, tg=(hex>>8)&255, tb=hex&255;
+          const sat=gSkin.sat ?? .55, lift=(gSkin.lift ?? 0)*255;
+          for(let i=0;i<d.length;i+=4){
+            const lum=d[i]*.299+d[i+1]*.587+d[i+2]*.114;
+            const k=Math.max(0,Math.min(1,(lum+lift)/255));
+            d[i]=Math.max(0,Math.min(255,d[i]*(1-sat)+(tr*k*1.25)*sat));
+            d[i+1]=Math.max(0,Math.min(255,d[i+1]*(1-sat)+(tg*k*1.25)*sat));
+            d[i+2]=Math.max(0,Math.min(255,d[i+2]*(1-sat)+(tb*k*1.25)*sat));
+          }
+          g.putImageData(px,0,0);
+        }
+        tex=new T.CanvasTexture(c);
+        tex.colorSpace=T.SRGBColorSpace;tex.flipY=false;
+        gloveTexCache.set(gloveId,tex);
+      }
+      handMaterial.map=tex;handMaterial.needsUpdate=true;
+    }
     const butt=project(pointAt(-buttLength)),tip=project(guides[guides.length-1].center);
     tipResult={x:tip.x,y:tip.y,bx:butt.x,by:butt.y,arch:target.arch};
     api.diagnostics={ready:true,dimensions,framing:view,grip:project(grip),tip:tipResult,rightWrist,leftWrist,rightElbow:project(rp.elbow),rightShoulder:project(rp.shoulder),leftShoulder:project(lp.shoulder),knob:project(knob),hub:project(V().applyMatrix4(crank.matrixWorld)),crankAngle:ca,rotorAngle:rotor.rotation.y,spoolRotation:spool.rotation.y,spoolAxialOffset:spool.position.y-.077,rightForearmLength:rp.forearmLength,leftForearmLength:lp.forearmLength,rightWristAngle:rp.wristAngle,leftWristAngle:lp.wristAngle,rightPalmFacingCamera:rp.palm.z,rodAcrossPalm:AX.clone().applyQuaternion(rightQ).dot(axis),rodAlongFingers:Math.abs(AY.clone().applyQuaternion(rightQ).dot(axis)),rightGripAxisAlignment:V().fromArray(rightArm.data.gripAxis).applyQuaternion(rightQ).dot(axis),rightThumbClearance:thumbClearance(rightArm,dimensions.gripDiameter/2),leftThumbClearance:thumbClearance(leftArm,.012),rightGripStyle:rightArm.data.gripStyle,leftGripStyle:leftArm.data.gripStyle,continuousArmMeshes:true,nativeHandedness:true,triangles:renderer.info.render.triangles};

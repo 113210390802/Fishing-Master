@@ -1,6 +1,8 @@
 {
   "appId": "01a2402a-75f4-7c8a-951e-ed26018fc051",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "profile": "compact",
-  "maxZipKiB": 4096
+  "maxZipKiB": 4096,
+  "apiBase": "https://fishing-master-api.lilingang68.workers.dev",
+  "assetsBase": "https://fishing-master-assets.pages.dev"
 }

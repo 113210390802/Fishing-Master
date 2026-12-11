@@ -22,9 +22,13 @@ export async function compactMapp({ root, files, art, angler }) {
   await mkdir(cache, { recursive: true });
   const context = createContext({});
   for (const file of ["data", "species-catalog"]) runInContext(await readFile(path.join(root, "js", file + ".js"), "utf8"), context);
-  const species = runInContext("[...FISHES, ...JUNKS].map(item => item.id)", context);
-  const kept = new Set(species);
-  if (species.some(id => !art.specimens[id])) throw new Error("A collectible is missing its specimen artwork.");
+  const items = runInContext("[...FISHES, ...JUNKS].map(item => ({ id: item.id, source: item.art?.family ? FISH_ART_FAMILIES[item.art.family]?.source : null }))", context);
+  const kept = new Set();
+  for (const item of items) {
+    if (art.specimens[item.id]) { kept.add(item.id); continue; }
+    if (item.source && art.specimens[item.source]) { kept.add(item.source); continue; }
+    throw new Error("A collectible is missing its specimen artwork: " + item.id);
+  }
   let removedSourcePlates = 0, beforeBytes = 0, afterBytes = 0;
   for (const [id, file] of Object.entries(art.specimens)) {
     if (kept.has(id)) continue;
@@ -58,5 +62,5 @@ export async function compactMapp({ root, files, art, angler }) {
     beforeBytes += input.length; afterBytes += output.length;
   }
   for (let i = 0; i < tasks.length; i += 4) await Promise.all(tasks.slice(i, i + 4).map(optimize));
-  return { policies, collectibles: species.length, removedSourcePlates, imageBytesBefore: beforeBytes, imageBytesAfter: afterBytes };
+  return { policies, collectibles: items.length, removedSourcePlates, imageBytesBefore: beforeBytes, imageBytesAfter: afterBytes };
 }

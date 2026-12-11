@@ -71,7 +71,9 @@ node tools/build-mapp.mjs --pack
 | 配色与动效 | 游戏使用自身的深色配色，不随平台深浅主题变化；仅接收平台减少动效偏好，玩家自己的设置优先。 |
 | 手机与生命周期 | 保留手机横屏及触控坐标转换；失焦和隐藏时暂停；离开时取消订阅、停止动画并释放 WebGL/音频/Blob 资源。 |
 
-只申请 `storage.read`、`storage.write`、`theme.read`、`fullscreen`、`audio.webAudio`、`files.save`。当前不读取论坛账号，不请求外部网络，不把游戏金币兑换为论坛积分。
+默认只申请 `storage.read`、`storage.write`、`theme.read`、`fullscreen`、`audio.webAudio`、`files.save`。
+
+当在 `mapp/release.json` 配置 `"apiBase"`（或环境变量 `MINI_APP_API_BASE`）指向部署好的 Cloudflare Worker 后端（见 `worker/README.md`）后，构建脚本会自动在 `manifest.json` 中追加 `user.read`、`network.request` 权限和 3 个 HTTPS 端点（`getSave`、`putSave`、`getBossLeaderboard`），启用**跨设备云存档**与**最大红鱼排行榜**；访客或未授权时自动降级为单机本地存档。
 
 平台存档按应用和运行环境隔离，只保存在当前浏览器，**不是云存档**。正式环境和沙箱各自独立；切换论坛账号不会自动换一份存档。独立网页版旧存档不会自动迁入平台，如后续需要可另做用户主动导入。多人排行、跨设备存档和论坛积分需要额外设计服务端接口。
 

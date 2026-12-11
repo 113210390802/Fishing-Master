@@ -224,6 +224,29 @@ const Scene = {
     }
   },
 
+  skinFxColor() {
+    if (typeof skinById === "function" && typeof S !== "undefined") {
+      const rod = skinById("rod", S.curSkin?.rod);
+      if (rod && rod.id !== "default" && rod.accent) return rod.accent;
+      const fl = skinById("float", S.curSkin?.float);
+      if (fl && fl.id !== "default" && fl.accent) return fl.accent;
+    }
+    return "#ffe48a";
+  },
+
+  initAmbientFx() {
+    this.ambientFx = [];
+    for (let i = 0; i < 18; i++) {
+      this.ambientFx.push({
+        x: Math.random(), y: Math.random(),
+        r: 1.6 + Math.random() * 2.6,
+        vx: (Math.random() - 0.35) * 0.026,
+        vy: 0.011 + Math.random() * 0.020,
+        ph: Math.random() * Math.PI * 2,
+      });
+    }
+  },
+
   setWeather(id) {
     this.weather = id;
     if (id !== "storm") { this.bolt = null; this.boltBranches = null; }
@@ -280,11 +303,18 @@ const Scene = {
 
   bite() {
     this.phase = "bite";
-    this.spawnPlume(this.float.x, this.float.y, 0.95);
-    this.spawnRing(this.float.x, this.float.y, 1.85, "rgba(255,228,158,");
+    const target = typeof G !== "undefined" ? G.target : null;
+    const isBoss = !!target?.boss;
+    const isSsr = target?.rarity === "SSR";
+    this.spawnPlume(this.float.x, this.float.y, isBoss ? 1.45 : isSsr ? 1.20 : 0.95);
+    this.spawnRing(this.float.x, this.float.y, isBoss ? 2.45 : 1.85, isBoss ? "rgba(255,96,76," : "rgba(255,228,158,");
+    if (isBoss || isSsr) {
+      this.spawnRing(this.float.x, this.float.y, isBoss ? 1.75 : 1.45, isBoss ? "rgba(255,204,112," : "rgba(255,244,180,");
+      this.spawnBurst(this.float.x, this.float.y, isBoss ? "#ff684e" : "#ffe68a", isBoss ? 22 : 14);
+    }
     this.spawnRing(this.float.x, this.float.y, 1.10);
-    this.spawnDrops(this.float.x, this.float.y, 12);
-    this.addShake(2.5);
+    this.spawnDrops(this.float.x, this.float.y, isBoss ? 18 : 12);
+    if (!this.reducedMotion) this.addShake(isBoss ? 6.5 : isSsr ? 4.2 : 2.5);
   },
 
   reel(p, held) { this.phase = "reel"; this.progress = p; this.reelHeld = !!held; },
@@ -869,10 +899,14 @@ const Scene = {
         this.float.x = point.x;
         this.float.y = point.y;
         F.trail.push({ x: point.x, y: point.y });
-        if (F.trail.length > 11) F.trail.shift();
+        if (F.trail.length > 13) F.trail.shift();
+        if (!this.reducedMotion && F.power >= 0.72 && Math.random() < 0.45) {
+          this.spawnBurst(point.x, point.y, this.skinFxColor(), 1);
+        }
         if (p >= 1) {
           F.done = true;
           const isDeep = F.power >= 0.72;
+          const fxCol = this.skinFxColor();
           this.fly = null;
           this.float.x = F.tx; this.float.y = F.ty;
           this.float.baseX = F.tx; this.float.baseY = F.ty;
@@ -882,7 +916,7 @@ const Scene = {
           this.spawnDrops(F.tx, F.ty, isDeep ? 16 : 11);
           this.spawnRing(F.tx, F.ty, isDeep ? 1.95 : 1.55, isDeep ? "rgba(255, 228, 138," : undefined);
           this.spawnRing(F.tx, F.ty, 0.85);
-          if (isDeep) this.spawnBurst(F.tx, F.ty, "#ffe48a", 12);
+          if (isDeep) this.spawnBurst(F.tx, F.ty, fxCol, 16);
           if (F.cb) F.cb();
         }
       }
@@ -986,6 +1020,9 @@ const Scene = {
         if (!this.reducedMotion) {
           const tip = this.rodTip();
           const tens = R ? (R.tension || 0) : 0;
+      if (this.phase === "reel" && tens >= 0.75 && !this.reducedMotion && Math.random() < 0.32) {
+        this.spawnBurst(mx, my, tens >= 0.88 ? "#ff684a" : "#ffe28a", 2);
+      }
           if (slipping || tens >= 0.72) {
             this.parts.push({
               kind: "burst", x: tip.bx * 0.84 + tip.x * 0.16, y: this.h * 0.80,
@@ -1187,9 +1224,79 @@ const Scene = {
 
     ctx.restore();
 
-    /* 12. 柔和电影暗角 (复用预缓存渐变) */
+    /* 12. 柔和电影暗角 (复用预缓存渐变) + 区域氛围微粒 + BOSS警戒与高张力边缘脉动 */
     if (this._vignetteGrad) {
       ctx.fillStyle = this._vignetteGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+    this.drawActionOverlays(ctx);
+  },
+
+  drawActionOverlays(ctx) {
+    const w = this.w, h = this.h;
+    if (!this.ambientFx) this.initAmbientFx();
+
+    // 1. 七大水域专属动态氛围微粒（樱花瓣 / 萤火 / 龙宫星泡 / 海面碎光）
+    if (!this.reducedMotion) {
+      ctx.save();
+      const loc = this.loc;
+      for (const p of this.ambientFx) {
+        if (loc === "ryugu") {
+          p.y -= p.vy * 0.016;
+          p.x += Math.sin(this.t * 1.4 + p.ph) * 0.0005;
+          if (p.y < 0) { p.y = 1.02; p.x = Math.random(); }
+          const px = p.x * w, py = p.y * h;
+          const alpha = 0.25 + 0.25 * Math.sin(this.t * 2.5 + p.ph);
+          ctx.strokeStyle = `rgba(130, 245, 232, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(px, py, p.r, 0, Math.PI * 2); ctx.stroke();
+        } else if (loc === "shimanto") {
+          p.y += p.vy * 0.014;
+          p.x += (p.vx + Math.sin(this.t * 1.2 + p.ph) * 0.018) * 0.016;
+          if (p.y > 0.92 || p.x < -0.05 || p.x > 1.05) { p.y = -0.03; p.x = Math.random(); }
+          const px = p.x * w, py = p.y * h;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(this.t * 0.9 + p.ph);
+          ctx.fillStyle = "rgba(255, 206, 222, 0.45)";
+          ctx.beginPath(); ctx.ellipse(0, 0, p.r * 1.45, p.r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else if (loc === "amazon" || loc === "mekong") {
+          p.x += Math.sin(this.t * 0.7 + p.ph) * 0.0007;
+          p.y += Math.cos(this.t * 0.9 + p.ph) * 0.0005;
+          const px = ((p.x % 1) + 1) % 1 * w, py = (0.18 + (((p.y % 1) + 1) % 1) * 0.62) * h;
+          const a = 0.14 + 0.34 * Math.max(0, Math.sin(this.t * 2.6 + p.ph));
+          ctx.fillStyle = `rgba(218, 255, 148, ${a.toFixed(3)})`;
+          ctx.beginPath(); ctx.arc(px, py, p.r * 0.85, 0, Math.PI * 2); ctx.fill();
+        } else {
+          p.x += (p.vx * 0.5) * 0.016;
+          p.y += Math.sin(this.t + p.ph) * 0.0003;
+          if (p.x < 0) p.x = 1; if (p.x > 1) p.x = 0;
+          const px = p.x * w, py = (0.20 + (((p.y % 1) + 1) % 1) * 0.60) * h;
+          const a = 0.10 + 0.20 * Math.max(0, Math.sin(this.t * 2.2 + p.ph));
+          ctx.fillStyle = loc === "lochness"
+            ? `rgba(182, 214, 245, ${a.toFixed(3)})`
+            : `rgba(255, 244, 198, ${a.toFixed(3)})`;
+          ctx.beginPath(); ctx.arc(px, py, p.r * 0.75, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 2. 高张力危险红光脉动 / 悬赏红鱼 BOSS 咬钩警戒红晕
+    const target = typeof G !== "undefined" ? G.target : null;
+    const tension = (this.phase === "reel" && typeof G !== "undefined" && G.reel) ? (G.reel.tension || 0) : 0;
+    const dangerK = tension >= 0.72 ? Math.min(1, (tension - 0.72) / 0.26) : 0;
+    const bossBite = this.phase === "bite" && !!target?.boss;
+    const ssrBite = this.phase === "bite" && !bossBite && target?.rarity === "SSR";
+    if (!this.reducedMotion && (dangerK > 0 || bossBite || ssrBite)) {
+      const pulse = 0.65 + 0.35 * Math.sin(this.t * (bossBite ? 14 : 11));
+      const alpha = bossBite ? 0.30 * pulse : ssrBite ? 0.20 * pulse : (0.12 + 0.26 * dangerK) * pulse;
+      const rgb = ssrBite ? "248, 206, 92" : "235, 58, 42";
+      const g = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      g.addColorStop(0, `rgba(${rgb}, 0)`);
+      g.addColorStop(1, `rgba(${rgb}, ${alpha.toFixed(3)})`);
+      ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     }
   },
@@ -1788,10 +1895,13 @@ const Scene = {
 
     if (this.fly && this.fly.trail?.length > 1) {
       ctx.save();
+      const fxCol = this.skinFxColor();
       for (let i = 1; i < this.fly.trail.length; i++) {
         const a = this.fly.trail[i - 1], b = this.fly.trail[i];
-        ctx.strokeStyle = `rgba(255, 244, 196, ${(i / this.fly.trail.length * 0.5).toFixed(3)})`;
-        ctx.lineWidth = 2.4 * (i / this.fly.trail.length);
+        const ratio = i / this.fly.trail.length;
+        ctx.strokeStyle = fxCol;
+        ctx.globalAlpha = ratio * 0.65;
+        ctx.lineWidth = (this.fly.power >= 0.72 ? 3.2 : 2.3) * ratio;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
       ctx.restore();
@@ -1832,6 +1942,9 @@ const Scene = {
       ctx.stroke();
 
       const tens = R ? (R.tension || 0) : 0;
+      if (this.phase === "reel" && tens >= 0.75 && !this.reducedMotion && Math.random() < 0.32) {
+        this.spawnBurst(mx, my, tens >= 0.88 ? "#ff684a" : "#ffe28a", 2);
+      }
       ctx.strokeStyle = tens >= 0.78
         ? "rgba(255, 86, 62, 0.98)"
         : slipping || tens >= 0.58
@@ -1976,11 +2089,13 @@ const Scene = {
   },
 
   paintQuillFloat(ctx, s, glowBoost) {
+    const fSkin = typeof skinById === "function" && typeof S !== "undefined" ? skinById("float", S.curSkin?.float) : null;
+    const bodyColors = fSkin?.body || ["#d4cbb4", "#fffcf0", "#9c927a"];
     const bodyW = 4.6 * s, bodyH = 10.5 * s;
     const bg = ctx.createLinearGradient(-bodyW, 0, bodyW, 0);
-    bg.addColorStop(0, "#d4cbb4");
-    bg.addColorStop(0.45, "#fffcf0");
-    bg.addColorStop(1, "#9c927a");
+    bg.addColorStop(0, bodyColors[0]);
+    bg.addColorStop(0.45, bodyColors[1]);
+    bg.addColorStop(1, bodyColors[2]);
     ctx.fillStyle = bg;
     ctx.beginPath();
     ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
@@ -1989,12 +2104,12 @@ const Scene = {
     ctx.lineWidth = 0.9;
     ctx.stroke();
 
-    ctx.fillStyle = "#d94432";
+    ctx.fillStyle = fSkin?.band1 || "#d94432";
     ctx.fillRect(-bodyW * 0.72, -bodyH * 0.55, bodyW * 1.44, bodyH * 0.28);
-    ctx.fillStyle = "#f2cf78";
+    ctx.fillStyle = fSkin?.band2 || "#f2cf78";
     ctx.fillRect(-bodyW * 0.78, -bodyH * 0.28, bodyW * 1.56, bodyH * 0.14);
 
-    const segColors = ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"];
+    const segColors = fSkin?.segs || ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"];
     const segLen = 4.2 * s;
     ctx.lineCap = "butt";
     segColors.forEach((col, i) => {
@@ -2338,18 +2453,21 @@ const Scene = {
       ctx.fillStyle = pillar;
       ctx.fillRect(fx.x - 34 * scale, y - 110, 68 * scale, fx.y - y + 114);
 
-      if (fx.rarity === "SSR") {
+      if (fx.rarity === "SSR" || fx.item.boss) {
+        const isBoss = !!fx.item.boss;
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(this.t * 0.9);
-        for (let r = 0; r < 8; r++) {
-          ctx.rotate(Math.PI / 4);
-          const ray = ctx.createLinearGradient(0, 0, length * 0.85, 0);
-          ray.addColorStop(0, `rgba(255, 236, 158, ${(0.34 * (1 - k * 0.4)).toFixed(3)})`);
-          ray.addColorStop(1, "rgba(255, 236, 158, 0)");
+        ctx.rotate(this.t * (isBoss ? 1.25 : 0.9));
+        const rayCount = isBoss ? 12 : 8;
+        for (let r = 0; r < rayCount; r++) {
+          ctx.rotate((Math.PI * 2) / rayCount);
+          const ray = ctx.createLinearGradient(0, 0, length * (isBoss ? 1.05 : 0.85), 0);
+          const cStr = isBoss && r % 2 === 0 ? "255, 102, 76" : "255, 236, 158";
+          ray.addColorStop(0, `rgba(${cStr}, ${((isBoss ? 0.44 : 0.34) * (1 - k * 0.4)).toFixed(3)})`);
+          ray.addColorStop(1, `rgba(${cStr}, 0)`);
           ctx.fillStyle = ray;
           ctx.beginPath();
-          ctx.moveTo(0, -3); ctx.lineTo(length * 0.85, -12); ctx.lineTo(length * 0.85, 12); ctx.lineTo(0, 3);
+          ctx.moveTo(0, -3); ctx.lineTo(length * (isBoss ? 1.05 : 0.85), -14); ctx.lineTo(length * (isBoss ? 1.05 : 0.85), 14); ctx.lineTo(0, 3);
           ctx.closePath();
           ctx.fill();
         }

@@ -21,6 +21,7 @@
     <button class="tab" data-tab="book">图鉴</button>
     <button class="tab" data-tab="shop">钓具</button>
     <button class="tab" data-tab="ach">手记</button>
+    <button class="tab" data-tab="rank">排行</button>
   </nav>
     <div class="res" title="可用金币" aria-label="可用金币"><span class="coin-ico" aria-hidden="true">◉</span><span id="coinText">0</span></div>
   </header>
@@ -56,6 +57,7 @@
           <div class="scene-menu-head"><strong id="settingsMenuTitle">垂钓设置</strong><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭垂钓设置">×</button></div>
           <div class="setting-row"><span>减少镜头晃动</span><button id="reduceMotionBtn" class="setting-toggle" type="button" aria-label="镜头舒适模式" aria-pressed="false"><span class="toggle-track" aria-hidden="true"></span></button></div>
           <div class="setting-row"><span>音效</span><button id="muteBtn" class="hud-button" type="button" title="音效开关 (M)" aria-label="切换音效" aria-pressed="true">🔊</button></div>
+          <div id="cloudSyncRow" class="setting-row hidden"><span id="cloudSyncStatus">本地存档</span><button id="cloudSyncBtn" class="menu-link" type="button">立即同步</button></div>
           <p class="menu-note">空格抛竿 / 收线 · 方向键控竿</p>
           <p id="hostStorageStatus" class="menu-note hidden" role="status"></p>
         </div>
@@ -78,6 +80,7 @@
     <section id="view-book" class="view" aria-label="世界图鉴"></section>
     <section id="view-shop" class="view" aria-label="钓具名铺"></section>
     <section id="view-ach" class="view" aria-label="大师手记"></section>
+    <section id="view-rank" class="view" aria-label="最大红鱼榜"></section>
   </main>
   <div id="modalMask" class="hidden"><div id="resultCard" role="dialog" aria-modal="true" aria-label="本次渔获"></div></div>
   <div id="specimenMask" class="hidden"><div id="specimenCard" role="dialog" aria-modal="true" aria-labelledby="specimenTitle" tabindex="-1"></div></div>

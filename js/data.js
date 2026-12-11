@@ -37,6 +37,37 @@ const BAITS = [
   { id: "lure",   name: "大师幻彩路亚", emoji: "✨", price: 8500, desc: "折射七彩炫光！蓝枪鱼、樱鳟王、黄金神鲷与深渊魔神鱼最爱。" },
 ];
 
+/* 钓手外观皮肤（纯外观装饰，消耗后期金币，零额外包体积） */
+const SKINS = {
+  rod: [
+    { id: "default",       name: "经典碳素涂装",   price: 0,      swatch: "#2e4c46", accent: "#aeb5b4", desc: "按当前鱼竿等级自动呈现原厂碳布色泽。" },
+    { id: "sakura",        name: "樱吹雪·珠光漆",  price: 18000,  swatch: "#e8a8bc", accent: "#f5d49a", blank: 0xe6a8bc, grip: 0x3a262e, dark: 0x482c36, metal: 0xf4c8ba, ring: 0xf7d898, roughness: 0.24, metalness: 0.45, desc: "四万十川限定粉白珠光竿身，配玫瑰金纺车轮。" },
+    { id: "cobalt",        name: "深海钴蓝·钛金",  price: 45000,  swatch: "#245ea8", accent: "#6bd0f5", blank: 0x1e5599, grip: 0x162230, dark: 0x192d46, metal: 0xcbe0f0, ring: 0x62cbf5, roughness: 0.22, metalness: 0.68, desc: "远洋竞技级金属钴蓝涂装，阳光下泛出冷银反光。" },
+    { id: "obsidian_gold", name: "曜石烫金·大师",  price: 120000, swatch: "#23211e", accent: "#ecc464", blank: 0x1a1a1f, grip: 0x161310, dark: 0x241f18, metal: 0xe8c166, ring: 0xf8db80, roughness: 0.20, metalness: 0.74, desc: "哑光曜石黑竿体搭配 24K 鎏金轮座与导线环。" },
+    { id: "jade_palace",   name: "龙宫翡翠·琉璃",  price: 260000, swatch: "#1d7a66", accent: "#74f0d2", blank: 0x1c7560, grip: 0x1a2c27, dark: 0x133e35, metal: 0xe8cb78, ring: 0x6ef0ce, roughness: 0.20, metalness: 0.56, desc: "如海底龙宫玉石般温润的翡翠涂装，镶嵌暖金纺车轮。" },
+    { id: "crimson_boss",  name: "绯红霸主·红鱼",  price: 500000, swatch: "#a82822", accent: "#f2b85c", blank: 0xa42420, grip: 0x261614, dark: 0x3b1412, metal: 0xf0ba5c, ring: 0xff6e4a, roughness: 0.22, metalness: 0.64, desc: "专为巨物与红鱼猎手打造的赤红漆面战竿。" },
+  ],
+  glove: [
+    { id: "default",   name: "经典棕皮手套", price: 0,      swatch: "#7b5a42", accent: "#56635b", tint: null,      desc: "经典耐磨棕皮钓手手套与深灰布料袖口。" },
+    { id: "frost",     name: "极地霜白手套", price: 15000,  swatch: "#d6e2ec", accent: "#9fb5c7", tint: "#d8e6f2", lift: 0.34, sat: 0.25, desc: "冰海远征款银白防寒手套，清爽耐看。" },
+    { id: "stealth",   name: "暗夜战术手套", price: 40000,  swatch: "#2f353d", accent: "#596370", tint: "#4a525d", lift: -0.16, sat: 0.15, desc: "低调炭黑防滑手套，专为深夜搏巨物设计。" },
+    { id: "navy",      name: "远洋海军手套", price: 85000,  swatch: "#3b699e", accent: "#7aa7d9", tint: "#4f82bd", lift: 0.04, sat: 0.65, desc: "深海船钓队同款海军蓝皮革手套。" },
+    { id: "crimson",   name: "绯红战手套",   price: 180000, swatch: "#a83c34", accent: "#e07a68", tint: "#c84f45", lift: 0.05, sat: 0.72, desc: "红鱼狩猎俱乐部荣誉绯红皮革手套。" },
+    { id: "champagne", name: "香槟金大师手", price: 360000, swatch: "#d8b464", accent: "#f6e09e", tint: "#e6c36c", lift: 0.16, sat: 0.70, desc: "世界钓鱼大师定制香槟金手套，尊贵典藏。" },
+  ],
+  float: [
+    { id: "default",       name: "经典红白浮漂", price: 0,      swatch: "#d94432", accent: "#fffcf0", body: ["#d4cbb4", "#fffcf0", "#9c927a"], band1: "#d94432", band2: "#f2cf78", segs: ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"], desc: "经典高辨识度红白漆面芦苇漂。" },
+    { id: "sakura",        name: "樱花夜光漂",   price: 12000,  swatch: "#f28cb1", accent: "#ffe8f0", body: ["#e4b8c8", "#fff5f9", "#b37c91"], band1: "#f06292", band2: "#ffe082", segs: ["#ff80ab", "#fff176", "#ff80ab", "#f48fb1", "#ff4081"], desc: "粉白樱花涂装，咬钩时柔和亮粉提醒。" },
+    { id: "cyber_blue",    name: "深海荧光蓝漂", price: 35000,  swatch: "#29b6f6", accent: "#80f8ff", body: ["#46789c", "#d8f6ff", "#1f4763"], band1: "#00bcd4", band2: "#80f8ff", segs: ["#00e5ff", "#84ffff", "#29b6f6", "#00e5ff", "#18ffff"], desc: "高亮度深海冷光漂尾，阴雨浓雾水域格外醒目。" },
+    { id: "imperial_gold", name: "黄金皇冠漂",   price: 95000,  swatch: "#e8b948", accent: "#fff3b8", body: ["#b88928", "#fff3bd", "#7d5916"], band1: "#e65100", band2: "#ffd54f", segs: ["#ffd54f", "#ffab00", "#fff59d", "#ffca28", "#ff8f00"], desc: "鎏金漆身配琥珀漂尾，水面波光粼粼。" },
+    { id: "dragon_jade",   name: "龙宫碧玉漂",   price: 200000, swatch: "#26a69a", accent: "#a7ffeb", body: ["#2a7a6c", "#d8fff5", "#174f45"], band1: "#00bfa5", band2: "#f5d67b", segs: ["#64ffda", "#ffd54f", "#1de9b6", "#a7ffeb", "#00e676"], desc: "龙宫秘制翡翠浮漂，灵动通透。" },
+  ],
+};
+function skinById(slot, id) {
+  const list = SKINS[slot] || [];
+  return list.find((s) => s.id === id) || list[0];
+}
+
 /* 稀有度基础权重(按已解锁最高鱼饵等级 0..4) */
 const RARITY_W = [
   { N: 62, R: 26, SR: 9,  SSR: 3 },
@@ -264,6 +295,13 @@ function locFishAll(locId) { return FISHES.filter((f) => f.loc === locId); }
 function bookCount(s) {
   return FISHES.filter((f) => (s.fish[f.id] || { n: 0 }).n > 0).length +
          JUNKS.filter((j) => (s.junk[j.id] || { n: 0 }).n > 0).length;
+}
+/* 图鉴逐条解锁：caught 已收录 / spotted 待发现（悬赏红鱼或曾经交手脱钩，已知名字）/ unknown 未发现 */
+function discoveryState(s, item) {
+  const rec = (item.rarity === "T" ? s.junk : s.fish)[item.id];
+  if (rec && rec.n > 0) return "caught";
+  if (item.boss || s.seen?.[item.id]) return "spotted";
+  return "unknown";
 }
 function bossCaughtCount(s) {
   return FISHES.filter((f) => f.boss && (s.fish[f.id] || { n: 0 }).n > 0).length;

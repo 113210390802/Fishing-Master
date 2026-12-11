@@ -9,11 +9,11 @@ for(const file of ["data","species-catalog","storage","game"]) vm.runInContext(f
 let checks=0;
 function check(code,label){assert(vm.runInContext(code,context),label);checks++;console.log("PASS "+label);}
 vm.runInContext('const ui={refreshTop(){},toast(){}};const AudioFX={ach(){}};S=defaultSave();',context);
-check('FISHES.length===350 && LOCATIONS.every(l=>locFishAll(l.id).length===50)',"seven regions each have exactly 50 specimens");
-check('new Set(FISHES.map(f=>f.id)).size===350 && LOCATIONS.every(l=>new Set(locFishAll(l.id).map(f=>f.name)).size===50)',"stable unique IDs and no duplicate names within a region");
+check('FISHES.length===385 && LOCATIONS.every(l=>locFishAll(l.id).length===55)',"seven regions each have exactly 55 specimens");
+check('new Set(FISHES.map(f=>f.id)).size===385 && LOCATIONS.every(l=>new Set(locFishAll(l.id).map(f=>f.name)).size===55)',"stable unique IDs and no duplicate names within a region");
 check('FISHES.every(f=>Number.isFinite(f.base)&&f.base>0&&f.wMin>0&&f.wMax>f.wMin&&RARITY[f.rarity]&&BAITS.some(b=>b.id===f.prefBait)&&FISH_DEPTH[f.water]&&WEATHERS[f.weather]&&LOCATIONS.find(l=>l.id===f.loc).weathers.includes(f.weather))',"valid reward, weight, bait, water and attainable weather preferences");
 check('LOCATIONS.every(l=>new Set(locFishAll(l.id).map(f=>f.rarity)).size===4 && new Set(locFishAll(l.id).map(f=>fishMotionProfile(f).label)).size>=3 && locFishAll(l.id).filter(f=>f.boss).length===1)',"all regions have four rarities, at least three fight styles and one boss");
-check('FISHES.filter(f=>f.art).length===302 && FISHES.filter(f=>f.art).every(f=>FISH_ART_FAMILIES[f.art.family])',"302 additions all have an explicit anatomical art family");
+check('FISHES.filter(f=>f.art).length===337 && FISHES.filter(f=>f.art).every(f=>FISH_ART_FAMILIES[f.art.family])',"337 additions all have an explicit anatomical art family");
 check(`FISHES.filter(f=>!f.boss).every(f=>{
   const other=BAITS.find(b=>b.id!==f.prefBait).id,w=Object.keys(WEATHERS).find(w=>w!==f.weather),deep=f.water!=="shallow";
   const good=fishEncounterWeight(f,f.prefBait,deep,f.weather);
@@ -24,8 +24,8 @@ check(`(()=>{
   for(const l of LOCATIONS) for(const b of BAITS.keys()) for(const deep of [false,true]) for(const weather of new Set(l.weathers)) {
     for(let i=0;i<1500;i++) {const f=rollCatch(l.id,deep,weather,b);if(f.rarity!=="T"){if(f.loc!==l.id)return false;seen.add(f.id);}}
   }
-  console.log("Sampled species",seen.size);return seen.size===350;
-})()`,"all 350 species are reachable through normal catches without cross-region leakage");
+  console.log("Sampled species",seen.size);return seen.size===385;
+})()`,"all 385 species are reachable through normal catches without cross-region leakage");
 check(`(()=>{
   S.baitLv=4;
   return LOCATIONS.every(l=>{
@@ -48,7 +48,7 @@ check(`(()=>{
     expected+=collectionReward("shimanto",target);if(S.coins!==expected||S.totals.coinsEarned!==expected)return false;
     S=normalizeSave(JSON.parse(JSON.stringify(S)));if(claimCollectionReward("shimanto",target))return false;
   }
-  return expected===2600 && !claimCollectionReward("amazon",10);
-})()`,"10/25/40/50 milestones pay once, including after reload, and stay region-specific");
+  return expected===5100 && !claimCollectionReward("amazon",10);
+})()`,"10/25/40/50/55 milestones pay once, including after reload, and stay region-specific");
 check('FISHES.filter(f=>f.noTailSnag).every(f=>["ray","guitarfish","tripod"].includes(f.art.family)) && SNAG_CHANCE===.02',"new unusual body plans are excluded from the unchanged 2% tail-snag mechanic");
 console.log(`DIVERSITY PASS ${checks}`);

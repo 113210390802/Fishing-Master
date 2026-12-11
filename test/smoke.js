@@ -91,7 +91,7 @@ vm.runInContext(String.raw`
   });
   const totalItems = FISHES.length + JUNKS.length;
   const caught = bookCount(S);
-  if (totalItems !== 358 || caught !== totalItems) globalThis.__errs.push("book incomplete: " + caught + "/" + totalItems);
+  if (totalItems !== 393 || caught !== totalItems) globalThis.__errs.push("book incomplete: " + caught + "/" + totalItems);
   if (bossCaughtCount(S) !== 7) globalThis.__errs.push("boss count wrong: " + bossCaughtCount(S));
 
   // 验证 7 封爷爷信件全部可领奖且防重领
@@ -111,7 +111,7 @@ vm.runInContext(String.raw`
   console.log("世界图鉴收录:", caught, "/", totalItems, "红鱼BOSS:", bossCaughtCount(S), "/ 7  最终称号:", S.rankTitle);
 `, ctx);
 const errs = vm.runInContext("globalThis.__errs", ctx);
-assert(errs.length === 0, "358 项世界图鉴结算、7 封爷爷信件与成就写入(" + JSON.stringify(errs.slice(0, 3)) + ")");
+assert(errs.length === 0, "393 项世界图鉴结算、7 封爷爷信件与成就写入(" + JSON.stringify(errs.slice(0, 3)) + ")");
 
 /* ---- 3) Deterministic stamina combat and equipment progression ---- */
 vm.runInContext(String.raw`

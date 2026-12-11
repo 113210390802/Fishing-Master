@@ -226,6 +226,10 @@
   document.getElementById("view-shop").addEventListener("click", (e) => {
     const b = e.target.closest("button.buy");
     if (!b) return;
+    if (b.dataset.type === "skin") {
+      buyOrEquipSkin(b.dataset.slot, b.dataset.skin);
+      return;
+    }
     const idx = parseInt(b.dataset.idx, 10);
     if (b.classList.contains("equip-bait")) {
       selectBait(idx);
@@ -249,15 +253,15 @@
 
   window.addEventListener("blur", () => { focused = false; syncPause(); });
   window.addEventListener("focus", () => { focused = true; syncPause(); });
-  window.addEventListener("beforeunload", () => saveNow(S));
+  window.addEventListener("beforeunload", () => saveNow(S, { immediate: true }));
   document.addEventListener("visibilitychange", () => {
     syncPause();
-    if (document.hidden) saveNow(S);
+    if (document.hidden) saveNow(S, { immediate: true });
   });
   window.addEventListener("pagehide", (event) => {
     finishInput(true);
     setGamePaused(true);
-    saveNow(S);
+    saveNow(S, { immediate: true });
     AudioFX.ctx?.suspend().catch(() => {});
     if (event.persisted) return;
     clearTimers();
@@ -265,6 +269,7 @@
     clearTimeout(ui._resultTimer);
     for (const key of ["_coinRaf", "_biteRaf", "_weightRaf"]) cancelAnimationFrame(ui[key]);
     unsubscribeTheme();
+    unsubscribeCloud?.();
     motionPreference?.removeEventListener?.("change", syncMotion);
     Scene.dispose();
     GameViewport.dispose();
@@ -274,7 +279,59 @@
   });
   window.addEventListener("pageshow", (event) => { if (event.persisted) { focused = document.hasFocus(); syncPause(); } });
 
+  /* ---------- 跨设备云存档同步 ---------- */
+  const cloudSyncRow = document.getElementById("cloudSyncRow");
+  const cloudSyncStatus = document.getElementById("cloudSyncStatus");
+  const cloudSyncBtn = document.getElementById("cloudSyncBtn");
+  function refreshCloudUi(st) {
+    if (cloudSyncRow && GameHost.cloud?.enabled) cloudSyncRow.classList.remove("hidden");
+    if (cloudSyncStatus) cloudSyncStatus.textContent = st.message || "本地存档";
+    if (cloudSyncBtn) cloudSyncBtn.disabled = !GameHost.cloud?.canSync || st.state === "syncing";
+    ui.updateRankSyncBadge?.(st);
+  }
+  const unsubscribeCloud = GameHost.cloud?.onStatusChange(refreshCloudUi);
+  if (GameHost.cloud) refreshCloudUi(GameHost.cloud.status);
+
+  async function syncCloudSave(manual) {
+    if (!GameHost.cloud?.canSync) return false;
+    const remote = await GameHost.cloud.pullSave();
+    if (remote?.exists && remote.save) {
+      const cloudSave = Object.assign({}, remote.save, {
+        updatedAt: Math.max(remote.save.updatedAt || 0, remote.updatedAt || 0),
+      });
+      const merged = mergeSaves(S, cloudSave);
+      Object.assign(S, merged);
+      saveNow(S, { skipCloud: true });
+      const loc = LOCATIONS.find((l) => l.id === S.curLoc) || LOCATIONS[0];
+      Scene.setLoc(loc.scene);
+      ui.refreshTop(S);
+      ui.renderLocbar(S);
+      ui.renderBaitBar(S);
+      ui.refreshLetterBadge(S);
+      const activeTab = document.querySelector(".tab.active")?.dataset.tab;
+      if (activeTab === "book") ui.renderBook(S);
+      else if (activeTab === "shop") ui.renderShop(S);
+      else if (activeTab === "ach") ui.renderAch(S);
+      else if (activeTab === "rank") ui.renderRank(S);
+      if (S.totals.casts > 0 && !entered) {
+        ui.el("titleStart").textContent = "继续垂钓";
+        ui.el("titleSaveInfo").textContent = "已抛竿 " + S.totals.casts + " 次 · 图鉴 " + bookCount(S) + "/" + (FISHES.length + JUNKS.length) + " · 已同步云存档";
+      }
+      // 如果本地合并后包含云端没有的新进度，回写云端
+      if (JSON.stringify(S) !== JSON.stringify(remote.save)) {
+        await GameHost.cloud.pushSave(S, { immediate: true });
+      }
+    } else if (S.totals.casts > 0 || Object.keys(S.fish || {}).length > 0) {
+      await GameHost.cloud.pushSave(S, { immediate: true });
+    }
+    if (manual) ui.toast(GameHost.cloud.status.message || "云存档同步完成");
+    return true;
+  }
+  window.syncCloudSave = syncCloudSave;
+  cloudSyncBtn?.addEventListener("click", () => syncCloudSave(true));
+
   syncPause();
   checkAchievements();
   await GameHost.finishLoading();
+  if (GameHost.cloud?.canSync) syncCloudSave(false).catch(() => {});
 })().catch(GameHost.fail);

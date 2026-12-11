@@ -1,4 +1,5 @@
 import { readFile, writeFile, mkdir, access, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Script } from "node:vm";
@@ -15,10 +16,18 @@ function parseBundle(source, name) {
   return JSON.parse(source.slice(object, source.lastIndexOf("}") + 1));
 }
 
-export async function buildMapp({ appId = process.env.MINI_APP_ID || "", version = process.env.MINI_APP_VERSION || "1.0.0", profile = "standard" } = {}) {
+export async function buildMapp({ appId = process.env.MINI_APP_ID || "", version = process.env.MINI_APP_VERSION || "1.0.0", profile = "standard", apiBase = process.env.MINI_APP_API_BASE || "", assetsBase = process.env.MINI_APP_ASSETS_BASE || "" } = {}) {
   if (appId && !uuidV7.test(appId)) throw new Error("MINI_APP_ID must be the UUIDv7 assigned by the platform.");
   if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version)) throw new Error("Invalid MINI_APP_VERSION.");
   if (!["standard", "compact"].includes(profile)) throw new Error("Unknown package profile: " + profile);
+  const normalizedApiBase = String(apiBase || "").trim().replace(/\/+$/, "");
+  if (normalizedApiBase && !/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(normalizedApiBase)) {
+    throw new Error("MINI_APP_API_BASE / apiBase must be a valid https:// URL.");
+  }
+  const normalizedAssetsBase = String(assetsBase || "").trim().replace(/\/+$/, "");
+  if (normalizedAssetsBase && !/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(normalizedAssetsBase)) {
+    throw new Error("MINI_APP_ASSETS_BASE / assetsBase must be a valid https:// URL.");
+  }
   const html = await read("index.html");
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1]);
   const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(match => match[1]);
@@ -53,7 +62,46 @@ export async function buildMapp({ appId = process.env.MINI_APP_ID || "", version
     "licenses/CC-BY-4.0.txt": "assets/models/angler/CC-BY-4.0.txt",
     "licenses/THREE-LICENSE.txt": "assets/vendor/THREE-LICENSE.txt",
   })) files[file] = await read(source);
-  const manifest = { ...JSON.parse(await read("mapp/manifest.template.json")), id: appId, version, assets: Object.keys(files).sort() };
+  const template = JSON.parse(await read("mapp/manifest.template.json"));
+  const permissions = [...(template.permissions || [])];
+  let endpoints;
+  if (normalizedApiBase) {
+    for (const perm of ["user.read", "network.request"]) {
+      if (!permissions.includes(perm)) permissions.push(perm);
+    }
+    endpoints = {
+      getSave: { url: normalizedApiBase + "/api/save", method: "GET", auth: "platform" },
+      putSave: { url: normalizedApiBase + "/api/save", method: "PUT", auth: "platform" },
+      getBossLeaderboard: { url: normalizedApiBase + "/api/leaderboard/boss", method: "GET", query: ["boss"], auth: "auto" },
+    };
+  }
+  // Offload specimen & scene images to developer CDN (remote_assets) when assetsBase is set.
+  const remoteFiles = {};
+  let remote_assets;
+  if (normalizedAssetsBase) {
+    if (!permissions.includes("assets.remote")) permissions.push("assets.remote");
+    remote_assets = {};
+    const mimes = { webp: "image/webp", png: "image/png", jpg: "image/jpeg" };
+    for (const key of Object.keys(files).sort()) {
+      if (!key.startsWith("images/specimens/") && !key.startsWith("images/scenes/")) continue;
+      const bytes = files[key];
+      const ext = key.split(".").pop();
+      remote_assets[key] = {
+        url: normalizedAssetsBase + "/" + key,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        size: Buffer.byteLength(bytes),
+        mime: mimes[ext] || "application/octet-stream",
+      };
+      remoteFiles[key] = bytes;
+      delete files[key];
+    }
+  }
+  const manifest = {
+    ...template, id: appId, version, permissions,
+    ...(endpoints ? { endpoints } : {}),
+    ...(remote_assets ? { remote_assets } : {}),
+    assets: Object.keys(files).sort(),
+  };
 
   const sources = await Promise.all(scripts.map(async file => {
     if (file === "js/art-bundle.js") return "const ART_BUNDLE = await GameHost.readArt();";
@@ -70,7 +118,7 @@ export async function buildMapp({ appId = process.env.MINI_APP_ID || "", version
   const sizes = Object.entries(files).map(([name, bytes]) => ({ name, bytes: Buffer.byteLength(bytes) }));
   const total = sizes.reduce((sum, file) => sum + file.bytes, Buffer.byteLength(json(manifest)));
   if (sizes.length + 1 > 1024 || total > 128 * 1024 ** 2 || sizes.some(file => file.bytes > 32 * 1024 ** 2)) throw new Error("Runtime exceeds platform package limits.");
-  return { manifest, files, report: { version, appId: appId || null, profile, optimization, files: sizes.length + 1, images: manifest.assets.filter(file => file.startsWith("images/")).length, uncompressedBytes: total, largestFiles: sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 5), platformSandboxVerified: false } };
+  return { manifest, files, remoteFiles, report: { version, appId: appId || null, profile, optimization, files: sizes.length + 1, images: manifest.assets.filter(file => file.startsWith("images/")).length, remoteAssets: Object.keys(remoteFiles).length, uncompressedBytes: total, largestFiles: sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 5), platformSandboxVerified: false } };
 }
 
 export async function sdkPack() {
@@ -81,15 +129,29 @@ export async function sdkPack() {
 }
 
 async function main() {
-  const release = process.argv.includes("--release") ? JSON.parse(await read("mapp/release.json")) : null;
-  const wantZip = !!release || process.argv.includes("--pack");
+  const release = (process.argv.includes("--release") || process.argv.includes("--export-cdn")) ? JSON.parse(await read("mapp/release.json")) : null;
+  const exportCdnOnly = process.argv.includes("--export-cdn");
+  const wantZip = !exportCdnOnly && (!!release || process.argv.includes("--pack"));
   const appId = process.env.MINI_APP_ID || release?.appId || "";
   const version = process.env.MINI_APP_VERSION || release?.version || "1.0.0";
   const profile = process.argv.includes("--compact") ? "compact" : release?.profile || "standard";
+  const apiBase = process.env.MINI_APP_API_BASE || release?.apiBase || "";
+  const assetsBase = process.env.MINI_APP_ASSETS_BASE || release?.assetsBase || (exportCdnOnly ? "https://cdn.placeholder.invalid" : "");
   const maxZipBytes = (release?.maxZipKiB ?? (profile === "compact" ? 4096 : 32768)) * 1024;
   if (!Number.isSafeInteger(maxZipBytes) || maxZipBytes <= 0) throw new Error("Invalid ZIP size budget.");
   if (wantZip && !appId) throw new Error("请先设置平台分配的 MINI_APP_ID；未生成发布 ZIP。可先不加 --pack 构建本地运行文件。");
-  const { manifest, files, report } = await buildMapp({ appId, version, profile });
+  const { manifest, files, remoteFiles, report } = await buildMapp({ appId, version, profile, apiBase, assetsBase });
+  if (Object.keys(remoteFiles).length) {
+    const cdnDir = path.join(root, "dist/mapp-cdn");
+    for (const [file, bytes] of Object.entries(remoteFiles)) {
+      const target = path.join(cdnDir, file);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, bytes);
+    }
+    await writeFile(path.join(cdnDir, "_headers"), "/images/*\n  Access-Control-Allow-Origin: https://linux.do\n  Cache-Control: public, max-age=31536000, immutable\n");
+    console.log(`Exported ${Object.keys(remoteFiles).length} CDN assets to dist/mapp-cdn/`);
+    if (exportCdnOnly) return;
+  }
   const output = path.join(root, profile === "compact" ? "dist/mapp-release" : "dist/mapp");
   for (const [file, bytes] of Object.entries(files)) {
     const target = path.join(output, "web", file);

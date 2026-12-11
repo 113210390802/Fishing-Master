@@ -49,7 +49,12 @@ jp_greenling|六线鱼|bass|R|shrimp|0.3|2.5|deep|fog|dive|olive|bars
 jp_rockbream|条石鲷|bream|SR|shrimp|1|8|deep|sunny|dash|silver|bars
 jp_spottedknifejaw|斑石鲷|bream|SSR|shrimp|2|12|deep|fog|dive|black|spots
 jp_jack|日本竹荚鱼|jack|R|lure|0.2|2|both|sunny|dash|blue|plain
-jp_yellowtail|日本鰤|tuna|SSR|lure|4|32|deep|rain|dash|gold|stripe`,
+jp_yellowtail|日本鰤|tuna|SSR|lure|4|32|deep|rain|dash|gold|stripe
+jp_tosa_amberjack|土佐巨魽|jack|SR|lure|8|42|deep|rain|dash|gold|stripe
+jp_akame|四万十赤目鱼|bass|SSR|lure|8|45|deep|fog|leap|silver|redfins
+jp_kue|九州巨九绘|grouper|SSR|meat|12|78|deep|fog|dive|copper|bars
+jp_giant_grouper|太平洋龙趸|grouper|SSR|meat|25|145|deep|rain|dive|black|spots
+jp_bluefin_coastal|黑潮蓝鳍金枪鱼|tuna|SSR|lure|45|260|deep|rain|dash|blue|plain`,
   mekong: `
 mk_tinfoil|锡箔鲃|carp|N|worm|0.2|1.4|shallow|rain|cruise|silver|redfins
 mk_silverbarb|爪哇鲃|carp|N|worm|0.2|2|both|rain|cruise|silver|plain
@@ -94,7 +99,12 @@ mk_archer|射水鱼|bream|R|shrimp|0.1|0.8|shallow|sunny|dash|silver|bars
 mk_scat|金鼓鱼|bream|R|shrimp|0.1|1.2|shallow|sunny|cruise|gold|spots
 mk_barramundi|尖吻鲈|bass|SSR|lure|3|45|deep|rain|leap|silver|plain
 mk_freshstingray|巨型淡水魟|ray|SSR|shrimp|20|250|deep|fog|dive|copper|plain
-mk_marblegoby|云斑尖塘鳢|goby|R|shrimp|0.3|4|deep|fog|dive|black|spots`,
+mk_marblegoby|云斑尖塘鳢|goby|R|shrimp|0.3|4|deep|fog|dive|black|spots
+mk_giant_barramundi|湄公巨盲曹|bass|SR|lure|6|48|deep|rain|leap|silver|plain
+mk_goonch|恒河巨魾|catfish|SSR|meat|22|135|deep|fog|dive|copper|bars
+mk_giant_carp_king|湄公千年巨青鱼|carp|SSR|worm|30|160|deep|fog|dive|black|plain
+mk_river_shark|湄公河口公牛鲨|shark|SSR|meat|40|210|deep|rain|dash|silver|plain
+mk_giant_stingray|湄公巨型黄貂鱼|ray|SSR|meat|80|360|deep|rain|dive|sand|spots`,
   amazon: `
 am_neontetra|霓虹脂鲤|tetra|N|worm|0.01|0.04|shallow|sunny|cruise|blue|stripe
 am_cardinal|宝莲灯鱼|tetra|N|worm|0.01|0.05|shallow|fog|cruise|red|stripe
@@ -138,7 +148,12 @@ am_bicuda|尖嘴魣脂鲤|needle|SR|lure|1|7|shallow|sunny|leap|silver|stripe
 am_hatchetfish|银斧鱼|hatchet|N|worm|0.01|0.08|shallow|sunny|leap|silver|plain
 am_headstander|条纹头朝下鱼|minnow|R|worm|0.2|1|shallow|rain|cruise|gold|bars
 am_motoro|眼斑淡水魟|ray|SSR|shrimp|2|20|deep|fog|dive|copper|eye
-am_lungfish|美洲肺鱼|eel|SR|meat|2|15|deep|rain|dive|olive|spots`,
+am_lungfish|美洲肺鱼|eel|SR|meat|2|15|deep|rain|dive|olive|spots
+am_giant_payara|亚马逊巨吸血鬼鱼|snapper|SSR|lure|8|32|deep|sunny|leap|silver|plain
+am_giant_tambaqui|亚马逊巨黑食人鲳|piranha|SR|worm|8|42|deep|rain|dive|black|redfins
+am_jau|亚马逊巨黄鲶|catfish|SSR|meat|25|120|deep|fog|dive|gold|spots
+am_black_caiman_gar|秘境巨型装甲雀鳝|dragon|SSR|frog|35|165|deep|rain|leap|olive|spots
+am_piraiba_titan|亚马逊巨型皮莱巴|catfish|SSR|meat|50|260|deep|rain|dive|silver|plain`,
   lochness: `
 ln_atlanticsalmon|大西洋鲑|salmon|SR|lure|2|25|deep|rain|leap|silver|spots
 ln_arcticchar|北极红点鲑|trout|SR|lure|0.5|8|deep|fog|leap|red|spots
@@ -183,7 +198,12 @@ ln_conger|康吉鳗|eel|SSR|meat|5|65|deep|fog|dive|black|plain
 ln_spurdog|白斑角鲨|shark|SR|meat|2|15|deep|rain|dash|black|spots
 ln_porbeagle|鼠鲨|shark|SSR|meat|20|200|deep|storm|dash|blue|plain
 ln_skate|蓝鳐|ray|SSR|shrimp|10|120|deep|fog|dive|blue|spots
-ln_monkfish|鮟鱇|angler|SR|shrimp|2|30|deep|fog|dive|copper|spots`,
+ln_monkfish|鮟鱇|angler|SR|shrimp|2|30|deep|fog|dive|copper|spots
+ln_giant_conger|古堡深渊巨康吉鳗|eel|SR|meat|12|68|deep|fog|dive|black|plain
+ln_wels_giant|欧洲万年六须巨鲶|catfish|SSR|meat|45|240|deep|rain|dive|black|spots
+ln_atlantic_halibut|北大西洋巨庸鲽|flatfish|SSR|meat|40|250|deep|storm|dive|copper|spots
+ln_greenland_shark|冰海巨睡鲨|shark|SSR|meat|90|450|deep|storm|dive|olive|spots
+ln_basking_shark|苏格兰巨姥鲨|shark|SSR|shrimp|120|580|deep|fog|cruise|black|plain`,
   hawaii: `
 hi_yellowtang|黄色高鳍刺尾鱼|tang|N|worm|0.1|0.8|shallow|sunny|cruise|gold|plain
 hi_kole|金环栉齿刺尾鱼|tang|N|worm|0.1|0.7|shallow|sunny|cruise|copper|stripe
@@ -226,7 +246,12 @@ hi_zebramoray|斑马裸胸鳝|eel|SR|shrimp|0.8|8|deep|fog|dive|black|bars
 hi_frogfish|康氏躄鱼|angler|SR|shrimp|0.1|2|shallow|fog|dive|gold|spots
 hi_whitetip|白鳍礁鲨|shark|SR|meat|8|50|deep|fog|dash|olive|plain
 hi_hammerhead|路氏双髻鲨|hammer|SSR|meat|25|250|deep|storm|dash|silver|plain
-hi_eagleray|斑点鹰魟|ray|SSR|shrimp|10|120|deep|sunny|leap|black|spots`,
+hi_eagleray|斑点鹰魟|ray|SSR|shrimp|10|120|deep|sunny|leap|black|spots
+hw_goliath_grouper|礁盘歌利亚巨石斑|grouper|SSR|meat|60|340|deep|rain|dive|gold|bars
+hw_swordfish_giant|大洋巨箭鱼|marlin|SSR|lure|80|460|deep|rain|leap|blue|plain
+hw_black_marlin|太平洋巨黑枪鱼|marlin|SSR|lure|110|620|deep|storm|leap|black|stripe
+hw_tiger_shark|夏威夷巨虎鲨|shark|SSR|meat|120|680|deep|storm|dash|copper|bars
+hw_giant_manta|太平洋巨型魔鬼鱼|ray|SSR|shrimp|150|720|deep|sunny|cruise|black|plain`,
   capetown: `
 ct_sardine|南非沙丁鱼|sardine|N|shrimp|0.08|0.4|shallow|sunny|dash|blue|spots
 ct_anchovy|南非鳀鱼|silver|N|shrimp|0.02|0.15|shallow|sunny|cruise|silver|stripe
@@ -269,7 +294,12 @@ ct_blueshark|大青鲨|shark|SR|meat|15|150|deep|rain|dash|blue|plain
 ct_pajamashark|条纹斑竹鲨|shark|R|shrimp|1|8|deep|fog|dive|sand|stripe
 ct_leopardshark|豹纹猫鲨|shark|R|shrimp|1|10|deep|fog|dive|copper|spots
 ct_guitarfish|许氏犁头鳐|guitarfish|SR|shrimp|5|40|deep|sunny|dive|sand|plain
-ct_diamondray|钻石魟|ray|SSR|shrimp|15|150|deep|storm|dive|black|plain`,
+ct_diamondray|钻石魟|ray|SSR|shrimp|15|150|deep|storm|dive|black|plain
+ct_southern_bluefin|南方巨蓝鳍金枪鱼|tuna|SSR|lure|65|320|deep|rain|dash|blue|stripe
+ct_great_hammerhead|开普敦巨双髻鲨|hammer|SSR|meat|90|480|deep|storm|dash|olive|plain
+ct_colossal_squid|南极巨酸浆鱿|squid|SSR|shrimp|95|495|deep|storm|dive|red|plain
+ct_giant_mola|南大洋巨翻车鱼|mola|SSR|shrimp|140|780|deep|fog|cruise|silver|spots
+ct_whale_shark|好望角巨鲸鲨|shark|SSR|shrimp|180|850|deep|sunny|cruise|blue|spots`,
   ryugu: `
 rg_lantern|灯笼鱼|minnow|N|shrimp|0.02|0.2|deep|fog|cruise|blue|lights
 rg_bristlemouth|钻光鱼|minnow|N|shrimp|0.01|0.1|deep|fog|cruise|black|lights
@@ -313,7 +343,12 @@ rg_chimaera|银鲛|chimaera|SR|shrimp|0.5|8|deep|rain|dive|silver|spots
 rg_longnose|长吻银鲛|chimaera|SSR|shrimp|1|15|deep|fog|dive|pink|plain
 rg_tripod|三脚架鱼|tripod|SR|shrimp|0.1|1|deep|fog|dive|black|plain
 rg_pinecone|松球鱼|bream|R|shrimp|0.1|1|shallow|sunny|cruise|gold|lights
-rg_mandarinfish|花斑连鳍鱼|wrasse|R|frog|0.1|1.2|shallow|sunny|dash|teal|bars`
+rg_mandarinfish|花斑连鳍鱼|wrasse|R|frog|0.1|1.2|shallow|sunny|dash|teal|bars
+rg_golden_dragon_carp|龙门化龙金锦鲤|carp|SSR|lure|45|240|deep|sunny|leap|gold|redfins
+rg_leviathan_oar|龙宫太古巨皇带鱼|oarfish|SSR|lure|110|520|deep|fog|leap|silver|redfins
+rg_abyss_kraken|龙宫深海巨妖乌贼|squid|SSR|shrimp|160|760|deep|storm|dive|red|spots
+rg_jade_manta|龙宫翡翠巨蝠鲼|ray|SSR|shrimp|180|820|deep|fog|cruise|teal|spots
+rg_megalodon|深渊巨齿鲨残影|shark|SSR|meat|220|980|deep|storm|dash|black|stripe`
 };
 
 const FISH_ART_FAMILIES = {
@@ -335,7 +370,8 @@ const FISH_ART_FAMILIES = {
   ray:{source:"plate_ray",height:1},flatfish:{source:"plate_flatfish",height:1},
   angler:{source:"plate_angler",height:1},hatchet:{source:"plate_hatchet",height:1},
   hammer:{source:"plate_hammer",height:1},guitarfish:{source:"plate_guitarfish",height:1},
-  chimaera:{source:"plate_chimaera",height:1},tripod:{source:"plate_tripod",height:1}
+  chimaera:{source:"plate_chimaera",height:1},tripod:{source:"plate_tripod",height:1},
+  mola:{source:"mola",height:1},squid:{source:"kraken",height:1},oarfish:{source:"oarfish",height:1}
 };
 
 for (const [loc, rows] of Object.entries(SPECIES_CATALOG)) {
@@ -363,8 +399,8 @@ for (const fish of FISHES) {
 function fishCollectionCount(save, loc) {
   return locFishAll(loc).filter(f => save.fish[f.id]?.n > 0).length;
 }
-const COLLECTION_STEPS = [10,25,40,50];
+const COLLECTION_STEPS = [10,25,40,50,55];
 function collectionReward(loc, target) {
-  return Math.round(({10:100,25:300,40:700,50:1500}[target] || 0) * (1+LOCATIONS.findIndex(l=>l.id===loc)*.5));
+  return Math.round(({10:100,25:300,40:700,50:1500,55:2500}[target] || 0) * (1+LOCATIONS.findIndex(l=>l.id===loc)*.5));
 }
 function collectionMilestoneKey(loc,target) { return loc+":"+target; }

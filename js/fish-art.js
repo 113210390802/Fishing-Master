@@ -14,10 +14,17 @@ const FishArt = (() => {
   }
 
   const bundle = typeof ART_BUNDLE !== "undefined" ? ART_BUNDLE : { scenes: {}, specimens: {}, dims: {} };
+  const lazyPromises = new Map();
+  const procPalettes = {
+    silver: [65, 87, 91], gold: [169, 135, 45], olive: [91, 105, 58], blue: [46, 102, 148],
+    red: [156, 62, 47], pink: [163, 102, 113], teal: [35, 135, 126], black: [44, 51, 57],
+    copper: [132, 87, 53], sand: [147, 132, 95],
+  };
+  function isAssetPath(val) { return typeof val === "string" && val.startsWith("images/"); }
 
-  // Decode local specimen sprites once; the archive only mounts one page of cards.
+  // Decode already-resolved local sprites; lazy virtual paths ("images/...") load on demand.
   for (const [id, uri] of Object.entries(bundle.specimens || {})) {
-    if (typeof Image !== "undefined") {
+    if (typeof Image !== "undefined" && uri && !isAssetPath(uri)) {
       const im = new Image();
       im.decoding = "sync";
       im.src = uri;
@@ -26,7 +33,7 @@ const FishArt = (() => {
     }
   }
   for (const [id, uri] of Object.entries(bundle.scenes || {})) {
-    if (typeof Image !== "undefined") {
+    if (typeof Image !== "undefined" && uri && !isAssetPath(uri)) {
       const im = new Image();
       im.decoding = "sync";
       im.src = uri;
@@ -35,6 +42,71 @@ const FishArt = (() => {
     }
   }
   const readyPromise = Promise.all(decodeTasks);
+
+  function loadRawSpecimen(id) {
+    const existing = spriteImgs.get(id);
+    if (existing && existing.complete && existing.naturalWidth > 0) return Promise.resolve(existing);
+    if (lazyPromises.has(id)) return lazyPromises.get(id);
+    const val = bundle.specimens?.[id];
+    if (!val || typeof Image === "undefined") return Promise.resolve(null);
+    const p = (async () => {
+      const url = isAssetPath(val) && typeof GameHost !== "undefined" && GameHost.loadAssetImage
+        ? await GameHost.loadAssetImage(val)
+        : val;
+      if (isAssetPath(val)) bundle.specimens[id] = url;
+      const im = new Image();
+      im.decoding = "async";
+      im.src = url;
+      await (im.decode ? im.decode().catch(() => {}) : new Promise(r => { im.onload = r; im.onerror = r; }));
+      if (im.naturalWidth > 0) spriteImgs.set(id, im);
+      return im.naturalWidth > 0 ? im : null;
+    })().catch(() => null).finally(() => lazyPromises.delete(id));
+    lazyPromises.set(id, p);
+    return p;
+  }
+
+  function buildProceduralSpecimen(item, baseImg) {
+    if (!baseImg || !baseImg.naturalWidth || typeof document === "undefined") return null;
+    const family = typeof FISH_ART_FAMILIES !== "undefined" && FISH_ART_FAMILIES[item.art?.family];
+    const rgb = procPalettes[item.art?.palette] || procPalettes.silver;
+    const c = document.createElement("canvas");
+    c.width = Math.min(360, baseImg.naturalWidth);
+    c.height = Math.max(72, Math.min(320, Math.round(c.width * baseImg.naturalHeight / baseImg.naturalWidth * (family?.height || 1))));
+    const g = c.getContext("2d");
+    if (!g) return null;
+    g.drawImage(baseImg, 0, 0, c.width, c.height);
+    const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const l = (d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722) / 255;
+      for (let ch = 0; ch < 3; ch++) {
+        const val = l < 0.52 ? rgb[ch] * Math.pow(l / 0.52, 0.82) : rgb[ch] + (245 - rgb[ch]) * Math.pow((l - 0.52) / 0.48, 0.85);
+        d[i + ch] = d[i + ch] * 0.20 + val * 0.80;
+      }
+    }
+    g.putImageData(px, 0, 0);
+    const url = artworkURL(c, "image/webp", 0.88);
+    bundle.specimens[item.id] = url;
+    const im = new Image();
+    im.src = url;
+    spriteImgs.set(item.id, im);
+    return im;
+  }
+
+  function preload(item) {
+    if (!item) return Promise.resolve(null);
+    if (item.id && bundle.specimens?.[item.id]) return loadRawSpecimen(item.id);
+    if (item.id && item.art?.family && typeof FISH_ART_FAMILIES !== "undefined") {
+      const fam = FISH_ART_FAMILIES[item.art.family];
+      if (fam?.source && bundle.specimens?.[fam.source]) {
+        return loadRawSpecimen(fam.source).then((baseImg) => {
+          if (!baseImg) return null;
+          return spriteImgs.get(item.id) || buildProceduralSpecimen(item, baseImg);
+        });
+      }
+    }
+    return loadRawSpecimen(resolveId(item));
+  }
 
   const byName = [
     [/香鱼|ayu/i, "ayu"], [/樱鳟|sakura/i, "sakura_king"], [/金龙|arowana/i, "arowana"],
@@ -61,6 +133,10 @@ const FishArt = (() => {
   function resolveId(item) {
     if (!item) return "minnow";
     if (item.id && (bundle.specimens?.[item.id] || spriteImgs.has(item.id))) return item.id;
+    if (item.art?.family && typeof FISH_ART_FAMILIES !== "undefined") {
+      const fam = FISH_ART_FAMILIES[item.art.family];
+      if (fam?.source && (bundle.specimens?.[fam.source] || spriteImgs.has(fam.source))) return fam.source;
+    }
     const text = `${item.id || ""} ${item.name || ""}`;
     const hit = byName.find(([re]) => re.test(text));
     return hit ? hit[1] : "minnow";
@@ -161,7 +237,12 @@ const FishArt = (() => {
   function draw(ctx, item, x, y, length, phase = 0, options = {}) {
     if (!ctx || !item || !(length > 0)) return;
     const id = resolveId(item);
-    const im = spriteImgs.get(id);
+    let im = spriteImgs.get(item.id) || spriteImgs.get(id);
+    if (!im || !im.complete || !im.naturalWidth) preload(item);
+    else if (item.id && item.art?.family && !spriteImgs.has(item.id) && !bundle.specimens?.[item.id]) {
+      const proc = buildProceduralSpecimen(item, im);
+      if (proc) im = proc;
+    }
     ctx.save();
     try {
       ctx.translate(x, y);
@@ -307,9 +388,19 @@ const FishArt = (() => {
 
   function image(item, options = {}) {
     if (!item) return "";
+    // Procedural variant for newly added species without pre-baked WebP
+    if (item.id && item.art?.family && !bundle.specimens?.[item.id]) {
+      const fam = typeof FISH_ART_FAMILIES !== "undefined" && FISH_ART_FAMILIES[item.art.family];
+      const baseImg = fam?.source ? spriteImgs.get(fam.source) : null;
+      if (baseImg && baseImg.complete && baseImg.naturalWidth > 0) buildProceduralSpecimen(item, baseImg);
+    }
     const id = resolveId(item);
     const directUri = bundle.specimens?.[id];
-    // Fast path: direct crisp full-resolution WebP data URI for standard UI cards/modals
+    if (isAssetPath(directUri)) {
+      preload(item);
+      return "";
+    }
+    // Fast path: direct crisp full-resolution WebP data URI / Blob URL for standard UI cards/modals
     if (directUri && !options.angle && !options.flip && options.facing !== -1 && (options.alpha == null || options.alpha === 1)) {
       return directUri;
     }
@@ -909,20 +1000,31 @@ const FishArt = (() => {
       ctx.strokeRect(x + 4, y + 4, cellW - 8, cellH - 8);
 
       ctx.save();
-      if (!owned) ctx.filter = "grayscale(0.85) opacity(0.45)";
-      draw(ctx, item, x + cellW / 2, y + 86, 114, -0.3);
+      if (owned) draw(ctx, item, x + cellW / 2, y + 86, 114, -0.3);
+      else {
+        // 未收录只导出剪影；source-in 合成兼容不支持 ctx.filter 的浏览器
+        const off = document.createElement("canvas");
+        off.width = cellW; off.height = 150;
+        const o = off.getContext("2d");
+        draw(o, item, cellW / 2, 75, 114, -0.3);
+        o.globalCompositeOperation = "source-in";
+        o.fillStyle = "rgba(38, 46, 38, 0.34)";
+        o.fillRect(0, 0, off.width, off.height);
+        ctx.drawImage(off, x, y + 11);
+      }
       ctx.restore();
 
+      const state = typeof discoveryState === "function" ? discoveryState(save, item) : (owned ? "caught" : "unknown");
       ctx.fillStyle = owned ? (item.boss ? "#8f281d" : "#243d30") : "#7b8270";
       ctx.font = "600 14.5px 'Microsoft YaHei', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(item.name, x + cellW / 2, y + 162, cellW-14);
+      ctx.fillText(state === "unknown" ? "？？？" : item.name, x + cellW / 2, y + 162, cellW-14);
 
       ctx.fillStyle = owned ? "#5a7558" : "#8f9482";
       ctx.font = "11.5px system-ui, sans-serif";
       const sub = owned
         ? (rec.maxW ? `最重 ${rec.maxW} kg` : `已收录 ×${rec.n}`)
-        : "待发现";
+        : (state === "spotted" ? "待发现" : "未发现");
       ctx.fillText(sub, x + cellW / 2, y + 184);
     });
 
@@ -947,8 +1049,23 @@ const FishArt = (() => {
     return c.toDataURL("image/png");
   }
 
+  function bindImage(imgEl, item, options = {}) {
+    if (!imgEl || !item) return imgEl;
+    const immediate = image(item, options);
+    if (immediate) {
+      imgEl.src = immediate;
+      return imgEl;
+    }
+    preload(item).then(() => {
+      if (!imgEl.isConnected && imgEl.src) return;
+      const resolved = image(item, options);
+      if (resolved) imgEl.src = resolved;
+    });
+    return imgEl;
+  }
+
   return {
-    draw, attachmentPoint, geometry, drawShadow, shadowCanvas, image, equipmentImage, crestImage, locationThumb,
+    draw, attachmentPoint, geometry, drawShadow, shadowCanvas, image, bindImage, preload, equipmentImage, crestImage, locationThumb,
     achievementImage, renderCollectionPoster, getSceneImage, ready: () => readyPromise,
   };
 })();

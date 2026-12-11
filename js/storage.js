@@ -15,14 +15,18 @@ function defaultSave() {
     unlocked: { shimanto: true },
     letters: {},              // 已领取奖励的爷爷挑战信件 id -> true
     collectionRewards: {},    // 水域收集里程碑 loc:count -> true；旧档可领取新奖励
+    ownedSkins: { rod: { default: true }, glove: { default: true }, float: { default: true } },
+    curSkin: { rod: "default", glove: "default", float: "default" },
     rankTitle: "见习钓手",
     fish: {},                 // 鱼图鉴 id -> { n: 捕获次数, maxW: 最重记录 }
     junk: {},                 // 遗物柜 id -> { n: 捡到次数 }
+    seen: {},                 // 交手过但未钓上(脱钩) id -> true，图鉴显示为「待发现」
     ach: {},                  // 成就 id -> true
     totals: {
       casts: 0, catches: 0, ssr: 0, turtleFreed: 0, axes: 0,
       coinsEarned: 0, escapes: 0, maxCombo: 0, deepCatches: 0,
     },
+    updatedAt: 0,
   };
 }
 
@@ -52,9 +56,72 @@ function normalizeSave(s) {
     if (!s.ownedBaits[s.curBait]) s.curBait = s.baitLv;
   }
   s.letters = s.letters || {};
+  s.seen = s.seen && typeof s.seen === "object" && !Array.isArray(s.seen) ? s.seen : {};
   s.collectionRewards = s.collectionRewards && typeof s.collectionRewards === "object" && !Array.isArray(s.collectionRewards) ? s.collectionRewards : {};
+  const skinSlots = ["rod", "glove", "float"];
+  s.ownedSkins = s.ownedSkins && typeof s.ownedSkins === "object" && !Array.isArray(s.ownedSkins) ? s.ownedSkins : {};
+  s.curSkin = s.curSkin && typeof s.curSkin === "object" && !Array.isArray(s.curSkin) ? s.curSkin : {};
+  for (const slot of skinSlots) {
+    s.ownedSkins[slot] = Object.assign({ default: true }, s.ownedSkins[slot] && typeof s.ownedSkins[slot] === "object" ? s.ownedSkins[slot] : {});
+    if (!s.curSkin[slot] || !s.ownedSkins[slot][s.curSkin[slot]]) s.curSkin[slot] = "default";
+  }
   s.rankTitle = s.rankTitle || "见习钓手";
+  s.updatedAt = Number.isFinite(s.updatedAt) ? s.updatedAt : 0;
   return s;
+}
+
+/* 跨设备云存档合并：保留双方解锁进度、图鉴与最重纪录，避免覆盖任意一端进度 */
+function mergeSaves(localRaw, cloudRaw) {
+  const local = normalizeSave(Object.assign(defaultSave(), localRaw || {}));
+  const cloud = normalizeSave(Object.assign(defaultSave(), cloudRaw || {}));
+  const localHasProgress = (local.totals.casts || 0) > 0 || (local.coins || 0) > 0 || Object.keys(local.fish || {}).length > 0;
+  const cloudHasProgress = (cloud.totals.casts || 0) > 0 || (cloud.coins || 0) > 0 || Object.keys(cloud.fish || {}).length > 0;
+  if (!localHasProgress && cloudHasProgress) return cloud;
+  if (!cloudHasProgress) return local;
+
+  const preferCloud = (cloud.updatedAt || 0) > (local.updatedAt || 0) ||
+    ((cloud.updatedAt || 0) === (local.updatedAt || 0) && (cloud.totals.casts || 0) > (local.totals.casts || 0));
+  const primary = preferCloud ? cloud : local;
+  const merged = defaultSave();
+
+  merged.coins = primary.coins;
+  merged.curLoc = primary.curLoc;
+  merged.curBait = primary.curBait;
+  merged.rankTitle = primary.rankTitle;
+  merged.rodLv = Math.max(local.rodLv || 0, cloud.rodLv || 0);
+  merged.lineLv = Math.max(local.lineLv || 0, cloud.lineLv || 0);
+  merged.baitLv = Math.max(local.baitLv || 0, cloud.baitLv || 0);
+  merged.ownedBaits = Object.assign({}, local.ownedBaits, cloud.ownedBaits);
+  merged.unlocked = Object.assign({ shimanto: true }, local.unlocked, cloud.unlocked);
+  merged.letters = Object.assign({}, local.letters, cloud.letters);
+  merged.collectionRewards = Object.assign({}, local.collectionRewards, cloud.collectionRewards);
+  merged.ownedSkins = {
+    rod: Object.assign({ default: true }, local.ownedSkins?.rod, cloud.ownedSkins?.rod),
+    glove: Object.assign({ default: true }, local.ownedSkins?.glove, cloud.ownedSkins?.glove),
+    float: Object.assign({ default: true }, local.ownedSkins?.float, cloud.ownedSkins?.float),
+  };
+  merged.curSkin = Object.assign({ rod: "default", glove: "default", float: "default" }, primary.curSkin);
+  merged.ach = Object.assign({}, local.ach, cloud.ach);
+  merged.seen = Object.assign({}, local.seen, cloud.seen);
+
+  const fishIds = new Set([...Object.keys(local.fish || {}), ...Object.keys(cloud.fish || {})]);
+  for (const id of fishIds) {
+    const a = local.fish?.[id], b = cloud.fish?.[id];
+    merged.fish[id] = {
+      n: Math.max(a?.n || 0, b?.n || 0),
+      maxW: Math.max(a?.maxW || 0, b?.maxW || 0),
+    };
+  }
+  const junkIds = new Set([...Object.keys(local.junk || {}), ...Object.keys(cloud.junk || {})]);
+  for (const id of junkIds) {
+    const a = local.junk?.[id], b = cloud.junk?.[id];
+    merged.junk[id] = { n: Math.max(a?.n || 0, b?.n || 0) };
+  }
+  for (const key of Object.keys(merged.totals)) {
+    merged.totals[key] = Math.max(local.totals?.[key] || 0, cloud.totals?.[key] || 0);
+  }
+  merged.updatedAt = Math.max(local.updatedAt || 0, cloud.updatedAt || 0);
+  return normalizeSave(merged);
 }
 
 function loadSave() {
@@ -70,10 +137,18 @@ function loadSave() {
   }
 }
 
-function saveNow(st) {
+function saveNow(st, opts) {
   try {
+    st.updatedAt = Date.now();
     const snapshot = JSON.stringify(st);
-    if (typeof GameHost !== "undefined") return GameHost.storage.setItem(SAVE_KEY, snapshot);
+    let res;
+    if (typeof GameHost !== "undefined") {
+      res = GameHost.storage.setItem(SAVE_KEY, snapshot);
+      if (!opts?.skipCloud && GameHost.cloud?.canSync) {
+        GameHost.cloud.pushSave(st, { immediate: !!opts?.immediate });
+      }
+      return res;
+    }
     localStorage.setItem(SAVE_KEY, snapshot);
   } catch (e) { /* 隐私模式等场景忽略 */ }
 }

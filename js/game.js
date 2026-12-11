@@ -573,6 +573,10 @@ function winCatch() {
   G.target = null;
   S.totals.catches++;
   if (G.deep) S.totals.deepCatches++;
+  const curRodSkin = S.curSkin?.rod;
+  if (curRodSkin && S.skinMeta?.rod?.[curRodSkin]?.statTrak) {
+    S.skinMeta.rod[curRodSkin].catches = (S.skinMeta.rod[curRodSkin].catches || 0) + 1;
+  }
   G.pity = 0;
 
   // 连击
@@ -671,14 +675,21 @@ function buyOrEquipSkin(slot, skinId) {
   S.ownedSkins = S.ownedSkins || { rod: { default: true }, glove: { default: true }, float: { default: true } };
   S.ownedSkins[slot] = S.ownedSkins[slot] || { default: true };
   S.curSkin = S.curSkin || { rod: "default", glove: "default", float: "default" };
+  S.skinMeta = S.skinMeta || { rod: {}, glove: {}, float: {} };
+  S.skinMeta[slot] = S.skinMeta[slot] || {};
   const owned = !!S.ownedSkins[slot][skin.id];
   if (!owned) {
+    if (skin.crateOnly) {
+      ui.toast("🎁 「" + skin.name + "」为传奇钓具箱限定，请通过开箱获取");
+      return false;
+    }
     if (S.coins < skin.price) {
       ui.toast("金币不足，还差 " + (skin.price - S.coins).toLocaleString() + " 🪙");
       return false;
     }
     S.coins -= skin.price;
     S.ownedSkins[slot][skin.id] = true;
+    S.skinMeta[slot][skin.id] = S.skinMeta[slot][skin.id] || { wear: 0.12, statTrak: false, catches: 0 };
     S.curSkin[slot] = skin.id;
     AudioFX.ach?.();
     ui.toast("✨ 已解锁并装备「" + skin.name + "」");
@@ -691,6 +702,113 @@ function buyOrEquipSkin(slot, skinId) {
   ui.renderShop(S);
   saveNow(S);
   return true;
+}
+
+/* ---------- CS:GO 风格传奇钓具箱开箱与磨损系统 ---------- */
+function rollWearValue() {
+  const r = Math.random();
+  let lo = 0, hi = 0.07;
+  if (r < 0.14)      { lo = 0.0001; hi = 0.07; }   // 崭新出厂 FN 14%
+  else if (r < 0.34) { lo = 0.07;   hi = 0.15; }   // 略有磨损 MW 20%
+  else if (r < 0.70) { lo = 0.15;   hi = 0.38; }   // 久经沙场 FT 36%
+  else if (r < 0.84) { lo = 0.38;   hi = 0.45; }   // 破损不堪 WW 14%
+  else               { lo = 0.45;   hi = 0.9999; } // 战痕累累 BS 16%
+  return Math.round((lo + Math.random() * (hi - lo)) * 10000) / 10000;
+}
+
+function casePoolByTier() {
+  const byTier = { blue: [], purple: [], pink: [], red: [], gold: [] };
+  for (const slot of ["rod", "glove", "float"]) {
+    for (const s of SKINS[slot] || []) {
+      if (s.id === "default") continue;
+      const t = s.tier || "blue";
+      if (byTier[t]) byTier[t].push({ slot, skin: s });
+    }
+  }
+  return byTier;
+}
+
+function rollSingleCaseItem(byTier, guaranteePink) {
+  const tierOrder = guaranteePink ? ["pink", "red", "gold"] : ["blue", "purple", "pink", "red", "gold"];
+  const totalW = tierOrder.reduce((sum, k) => sum + SKIN_TIERS[k].weight, 0);
+  let r = Math.random() * totalW, chosenTier = tierOrder[0];
+  for (const k of tierOrder) {
+    r -= SKIN_TIERS[k].weight;
+    if (r <= 0) { chosenTier = k; break; }
+  }
+  const pool = byTier[chosenTier];
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  const wear = rollWearValue();
+  const statTrak = pick.slot === "rod" && Math.random() < 0.14;
+  const meta = { wear, statTrak, catches: 0 };
+  if (pick.skin.id === "case_hardened") {
+    const seed = Math.random() < 0.08 ? 661 : (1 + Math.floor(Math.random() * 999));
+    meta.seed = seed;
+    meta.blueGem = seed === 661 || seed === 670 || seed === 321 || seed === 387 || (seed % 97 === 0);
+  }
+  if (pick.skin.id === "fade") {
+    meta.fadePct = 80 + Math.floor(Math.random() * 21); // 80%..100%
+  }
+  return { slot: pick.slot, skin: pick.skin, tier: chosenTier, meta };
+}
+
+function openSkinCase(count = 1) {
+  const n = count === 10 ? 10 : 1;
+  const cost = n === 10 ? CASE_PRICE_TEN : CASE_PRICE_SINGLE;
+  if (S.coins < cost) {
+    ui.toast("金币不足，开箱需要 " + cost.toLocaleString() + " 🪙");
+    return null;
+  }
+  S.coins -= cost;
+  S.totals.casesOpened = (S.totals.casesOpened || 0) + n;
+  S.ownedSkins = S.ownedSkins || { rod: { default: true }, glove: { default: true }, float: { default: true } };
+  S.skinMeta = S.skinMeta || { rod: {}, glove: {}, float: {} };
+  const byTier = casePoolByTier();
+  const drops = [];
+  let hasPinkPlus = false;
+  for (let i = 0; i < n; i++) {
+    const forcePink = n === 10 && i === n - 1 && !hasPinkPlus;
+    const drop = rollSingleCaseItem(byTier, forcePink);
+    if (drop.tier === "pink" || drop.tier === "red" || drop.tier === "gold") hasPinkPlus = true;
+
+    const slot = drop.slot, id = drop.skin.id;
+    S.ownedSkins[slot] = S.ownedSkins[slot] || { default: true };
+    S.skinMeta[slot] = S.skinMeta[slot] || {};
+    const prevOwned = !!S.ownedSkins[slot][id];
+    const prevMeta = S.skinMeta[slot][id];
+
+    if (!prevOwned) {
+      S.ownedSkins[slot][id] = true;
+      S.skinMeta[slot][id] = Object.assign({}, drop.meta);
+      drop.status = "new";
+      drop.refund = 0;
+    } else {
+      const prevWear = prevMeta?.wear ?? 1;
+      const betterWear = drop.meta.wear < prevWear;
+      const upgradedSt = !prevMeta?.statTrak && drop.meta.statTrak;
+      const upgradedBlue = !prevMeta?.blueGem && drop.meta.blueGem;
+      const upgradedFade = (drop.meta.fadePct || 0) > (prevMeta?.fadePct || 0);
+      if (betterWear || upgradedSt || upgradedBlue || upgradedFade) {
+        S.skinMeta[slot][id] = {
+          wear: Math.min(prevWear, drop.meta.wear),
+          statTrak: !!(prevMeta?.statTrak || drop.meta.statTrak),
+          catches: prevMeta?.catches || 0,
+          ...(drop.meta.seed || prevMeta?.seed ? { seed: upgradedBlue || betterWear ? (drop.meta.seed || prevMeta?.seed) : prevMeta?.seed } : {}),
+          ...(drop.meta.blueGem || prevMeta?.blueGem ? { blueGem: true } : {}),
+          ...(drop.meta.fadePct || prevMeta?.fadePct ? { fadePct: Math.max(prevMeta?.fadePct || 0, drop.meta.fadePct || 0) } : {}),
+        };
+        drop.status = "upgraded";
+      } else {
+        drop.status = "duplicate";
+      }
+      drop.refund = SKIN_TIERS[drop.tier].refund;
+      S.coins += drop.refund;
+    }
+    drops.push(drop);
+  }
+  ui.refreshTop(S);
+  saveNow(S, { immediate: true });
+  return { drops, cost };
 }
 
 function claimCollectionReward(loc,target) {

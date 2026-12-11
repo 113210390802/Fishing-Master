@@ -37,30 +37,61 @@ const BAITS = [
   { id: "lure",   name: "大师幻彩路亚", emoji: "✨", price: 8500, desc: "折射七彩炫光！蓝枪鱼、樱鳟王、黄金神鲷与深渊魔神鱼最爱。" },
 ];
 
-/* 钓手外观皮肤（纯外观装饰，消耗后期金币，零额外包体积） */
+/* CS:GO 风格外观稀有度与磨损品相体系 */
+const SKIN_TIERS = {
+  blue:   { id: "blue",   name: "军规级",     color: "#4b69ff", weight: 52,  refund: 3000 },
+  purple: { id: "purple", name: "受限级",     color: "#8847ff", weight: 26,  refund: 6000 },
+  pink:   { id: "pink",   name: "保密级",     color: "#d32ce6", weight: 13,  refund: 12000 },
+  red:    { id: "red",    name: "隐秘级",     color: "#eb4b4b", weight: 6.2, refund: 24000 },
+  gold:   { id: "gold",   name: "★ 极其罕见", color: "#ffd700", weight: 2.8, refund: 60000 },
+};
+const CASE_PRICE_SINGLE = 12000;
+const CASE_PRICE_TEN = 108000;
+
+function wearInfo(w) {
+  const v = Math.max(0, Math.min(0.9999, Number.isFinite(w) ? w : 0.12));
+  if (v < 0.07) return { code: "FN", name: "崭新出厂", color: "#4be88a", value: v };
+  if (v < 0.15) return { code: "MW", name: "略有磨损", color: "#9ee84b", value: v };
+  if (v < 0.38) return { code: "FT", name: "久经沙场", color: "#f2cc4b", value: v };
+  if (v < 0.45) return { code: "WW", name: "破损不堪", color: "#f28c3c", value: v };
+  return { code: "BS", name: "战痕累累", color: "#e8544b", value: v };
+}
+
+/* 钓手外观皮肤（纯外观装饰，消耗后期金币，零额外包体积；自由混搭不绑套装） */
 const SKINS = {
   rod: [
-    { id: "default",       name: "经典碳素涂装",   price: 0,      swatch: "#2e4c46", accent: "#aeb5b4", desc: "按当前鱼竿等级自动呈现原厂碳布色泽。" },
-    { id: "sakura",        name: "樱吹雪·珠光漆",  price: 18000,  swatch: "#e8a8bc", accent: "#f5d49a", blank: 0xe6a8bc, grip: 0x3a262e, dark: 0x482c36, metal: 0xf4c8ba, ring: 0xf7d898, roughness: 0.24, metalness: 0.45, desc: "四万十川限定粉白珠光竿身，配玫瑰金纺车轮。" },
-    { id: "cobalt",        name: "深海钴蓝·钛金",  price: 45000,  swatch: "#245ea8", accent: "#6bd0f5", blank: 0x1e5599, grip: 0x162230, dark: 0x192d46, metal: 0xcbe0f0, ring: 0x62cbf5, roughness: 0.22, metalness: 0.68, desc: "远洋竞技级金属钴蓝涂装，阳光下泛出冷银反光。" },
-    { id: "obsidian_gold", name: "曜石烫金·大师",  price: 120000, swatch: "#23211e", accent: "#ecc464", blank: 0x1a1a1f, grip: 0x161310, dark: 0x241f18, metal: 0xe8c166, ring: 0xf8db80, roughness: 0.20, metalness: 0.74, desc: "哑光曜石黑竿体搭配 24K 鎏金轮座与导线环。" },
-    { id: "jade_palace",   name: "龙宫翡翠·琉璃",  price: 260000, swatch: "#1d7a66", accent: "#74f0d2", blank: 0x1c7560, grip: 0x1a2c27, dark: 0x133e35, metal: 0xe8cb78, ring: 0x6ef0ce, roughness: 0.20, metalness: 0.56, desc: "如海底龙宫玉石般温润的翡翠涂装，镶嵌暖金纺车轮。" },
-    { id: "crimson_boss",  name: "绯红霸主·红鱼",  price: 500000, swatch: "#a82822", accent: "#f2b85c", blank: 0xa42420, grip: 0x261614, dark: 0x3b1412, metal: 0xf0ba5c, ring: 0xff6e4a, roughness: 0.22, metalness: 0.64, desc: "专为巨物与红鱼猎手打造的赤红漆面战竿。" },
+    { id: "default",       name: "经典碳素涂装",   tier: "blue",   price: 0,      swatch: "#2e4c46", accent: "#aeb5b4", desc: "按当前鱼竿等级自动呈现原厂碳布色泽。" },
+    { id: "sakura",        name: "樱吹雪·珠光漆",  tier: "blue",   price: 18000,  swatch: "#e8a8bc", accent: "#f5d49a", blank: 0xe6a8bc, grip: 0x3a262e, dark: 0x482c36, metal: 0xf4c8ba, ring: 0xf7d898, roughness: 0.24, metalness: 0.45, desc: "五瓣立体樱花护手与粉白珠光竿身，配玫瑰金纺车轮。" },
+    { id: "cobalt",        name: "深海钴蓝·钛金",  tier: "purple", price: 45000,  swatch: "#245ea8", accent: "#6bd0f5", blank: 0x1e5599, grip: 0x162230, dark: 0x192d46, metal: 0xcbe0f0, ring: 0x62cbf5, roughness: 0.22, metalness: 0.68, desc: "双翼钛金散热鳍配三道悬浮电蓝光环，远洋竞技风范。" },
+    { id: "obsidian_gold", name: "曜石烫金·大师",  tier: "pink",   price: 120000, swatch: "#23211e", accent: "#ecc464", blank: 0x1a1a1f, grip: 0x161310, dark: 0x241f18, metal: 0xe8c166, ring: 0xf8db80, roughness: 0.20, metalness: 0.74, desc: "六齿鎏金皇冠护手与螺旋金丝光带，配八面体金钻尾饰。" },
+    { id: "jade_palace",   name: "龙宫翡翠·琉璃",  tier: "pink",   price: 260000, swatch: "#1d7a66", accent: "#74f0d2", blank: 0x1c7560, grip: 0x1a2c27, dark: 0x133e35, metal: 0xe8cb78, ring: 0x6ef0ce, roughness: 0.20, metalness: 0.56, desc: "双层太极翡翠玉环与公转琉璃灵珠，温润通透。" },
+    { id: "crimson_boss",  name: "绯红霸主·红鱼",  tier: "red",    price: 500000, swatch: "#a82822", accent: "#f2b85c", blank: 0xa42420, grip: 0x261614, dark: 0x3b1412, metal: 0xf0ba5c, ring: 0xff6e4a, roughness: 0.22, metalness: 0.64, desc: "四刃赤红战翼与熔岩脉冲核心，专为悬赏巨物打造。" },
+    { id: "doppler_p2",    name: "多普勒·星云粉",  tier: "red",    price: 0, crateOnly: true, finish: "doppler", swatch: "#c838a8", accent: "#ff72d8", blank: 0x7c1f74, grip: 0x1c1424, dark: 0x2a1230, metal: 0xf0a6e4, ring: 0xff68d0, roughness: 0.14, metalness: 0.82, desc: "开箱限定：深紫与星云粉流动金属涂装，随角度流转迷幻星辉。" },
+    { id: "case_hardened", name: "表面淬火·锻钢",  tier: "red",    price: 0, crateOnly: true, finish: "hardened", swatch: "#3d78d8", accent: "#e8b44c", blank: 0x4a76c8, grip: 0x1c1c20, dark: 0x262830, metal: 0xdcb464, ring: 0x5ea2ff, roughness: 0.16, metalness: 0.86, desc: "开箱限定：高温淬火蓝金紫斑纹，极低概率开出稀有「蓝顶」模板。" },
+    { id: "fade",          name: "渐变之色·虹彩",  tier: "red",    price: 0, crateOnly: true, finish: "fade", swatch: "#ff6ea0", accent: "#ffd452", blank: 0xe66890, grip: 0x1d1b22, dark: 0x26202c, metal: 0xf6cf74, ring: 0xff82b0, roughness: 0.12, metalness: 0.86, desc: "开箱限定：紫→粉→橙→金全竿身虹彩渐变，附带随机渐变度（80%–100%）。" },
+    { id: "gem_ruby",      name: "★ 红宝石·棱镜",  tier: "gold",   price: 0, crateOnly: true, finish: "gem", swatch: "#d9162a", accent: "#ff6678", blank: 0xc81028, grip: 0x240c10, dark: 0x3c0a12, metal: 0xff5a6e, ring: 0xff3b52, roughness: 0.08, metalness: 0.90, desc: "★ 极其罕见：血红宝石通透镜面竿身，配多面体红晶棱镜护手与炽红星芒。" },
+    { id: "gem_sapphire",  name: "★ 蓝宝石·棱镜",  tier: "gold",   price: 0, crateOnly: true, finish: "gem", swatch: "#1446e0", accent: "#5ea8ff", blank: 0x1240d6, grip: 0x0c1428, dark: 0x0c1c42, metal: 0x62b0ff, ring: 0x3b9eff, roughness: 0.08, metalness: 0.90, desc: "★ 极其罕见：电光蓝宝石镜面竿身，配多面体蓝晶棱镜护手与星蓝流光。" },
+    { id: "gem_emerald",   name: "★ 绿宝石·棱镜",  tier: "gold",   price: 0, crateOnly: true, finish: "gem", swatch: "#10b868", accent: "#64ffbe", blank: 0x0ea860, grip: 0x0c2218, dark: 0x0c3422, metal: 0x5effb8, ring: 0x2ef09c, roughness: 0.08, metalness: 0.90, desc: "★ 极其罕见：祖母绿宝石通透竿身，配多面体绿晶棱镜护手与翡翠星尘。" },
   ],
   glove: [
-    { id: "default",   name: "经典棕皮手套", price: 0,      swatch: "#7b5a42", accent: "#56635b", tint: null,      desc: "经典耐磨棕皮钓手手套与深灰布料袖口。" },
-    { id: "frost",     name: "极地霜白手套", price: 15000,  swatch: "#d6e2ec", accent: "#9fb5c7", tint: "#d8e6f2", lift: 0.34, sat: 0.25, desc: "冰海远征款银白防寒手套，清爽耐看。" },
-    { id: "stealth",   name: "暗夜战术手套", price: 40000,  swatch: "#2f353d", accent: "#596370", tint: "#4a525d", lift: -0.16, sat: 0.15, desc: "低调炭黑防滑手套，专为深夜搏巨物设计。" },
-    { id: "navy",      name: "远洋海军手套", price: 85000,  swatch: "#3b699e", accent: "#7aa7d9", tint: "#4f82bd", lift: 0.04, sat: 0.65, desc: "深海船钓队同款海军蓝皮革手套。" },
-    { id: "crimson",   name: "绯红战手套",   price: 180000, swatch: "#a83c34", accent: "#e07a68", tint: "#c84f45", lift: 0.05, sat: 0.72, desc: "红鱼狩猎俱乐部荣誉绯红皮革手套。" },
-    { id: "champagne", name: "香槟金大师手", price: 360000, swatch: "#d8b464", accent: "#f6e09e", tint: "#e6c36c", lift: 0.16, sat: 0.70, desc: "世界钓鱼大师定制香槟金手套，尊贵典藏。" },
+    { id: "default",        name: "经典棕皮手套",    tier: "blue",   price: 0,      swatch: "#7b5a42", accent: "#56635b", tint: null,      desc: "经典耐磨棕皮钓手手套与深灰布料袖口。" },
+    { id: "frost",          name: "极地霜白手套",    tier: "blue",   price: 15000,  swatch: "#d6e2ec", accent: "#9fb5c7", tint: "#d8e6f2", lift: 0.34, sat: 0.25, desc: "冰海远征款银白防寒手套，冰晶菱格压花。" },
+    { id: "stealth",        name: "暗夜战术手套",    tier: "purple", price: 40000,  swatch: "#2f353d", accent: "#36f0c0", tint: "#4a525d", lift: -0.16, sat: 0.15, desc: "炭黑凯夫拉碳纤维蜂窝网格，配荧光青战术缝线。" },
+    { id: "navy",           name: "远洋海军手套",    tier: "purple", price: 85000,  swatch: "#3b699e", accent: "#f2c96b", tint: "#4f82bd", lift: 0.04, sat: 0.65, desc: "深海船钓队海军蓝皮革，象牙白护指配双金袖章。" },
+    { id: "crimson",        name: "绯红战手套",      tier: "pink",   price: 180000, swatch: "#a83c34", accent: "#f5be58", tint: "#c84f45", lift: 0.05, sat: 0.72, desc: "红鱼狩猎俱乐部荣誉绯红手套，金鳞龙纹与战甲尖刺。" },
+    { id: "champagne",      name: "香槟金大师手",    tier: "pink",   price: 360000, swatch: "#d8b464", accent: "#fff3c4", tint: "#e6c36c", lift: 0.16, sat: 0.70, desc: "世界钓鱼大师定制香槟金菱格压花手套，尊贵典藏。" },
+    { id: "sport_hedge",    name: "★ 翡翠迷宫·运动", tier: "gold",   price: 0, crateOnly: true, swatch: "#28c866", accent: "#f2f5f7", tint: "#28c866", desc: "★ 开箱限定：荧光翡翠绿透气网格配纯白拼接与防滑指节护垫。" },
+    { id: "sport_omega",    name: "★ 欧米茄金黑·运动",tier: "gold",  price: 0, crateOnly: true, swatch: "#f5c420", accent: "#22262b", tint: "#f5c420", desc: "★ 开箱限定：碳黑凯夫拉底衬撞色亮赛黄护垫与斜切运动条纹。" },
+    { id: "sport_slingshot",name: "★ 猩红弹弓·运动", tier: "gold",   price: 0, crateOnly: true, swatch: "#e03028", accent: "#f0e8d8", tint: "#e03028", desc: "★ 开箱限定：竞速猩红手背配奶油米白滚边与炭黑指节块。" },
+    { id: "sport_pandora",  name: "★ 潘多拉星云·运动",tier: "gold",  price: 0, crateOnly: true, swatch: "#6a32d6", accent: "#b87cff", tint: "#6a32d6", desc: "★ 开箱限定：电紫星云六角网格、曜石黑护指与紫罗兰霓虹斜纹。" },
+    { id: "sport_vice",     name: "★ 迈阿密霓虹·运动",tier: "gold",  price: 0, crateOnly: true, swatch: "#ff4da6", accent: "#2ce8f5", tint: "#ff4da6", desc: "★ 开箱限定：电光粉红与霓虹青蓝撞色拼接，配炭黑指节装甲与魔术贴腕带。" },
   ],
   float: [
-    { id: "default",       name: "经典红白浮漂", price: 0,      swatch: "#d94432", accent: "#fffcf0", body: ["#d4cbb4", "#fffcf0", "#9c927a"], band1: "#d94432", band2: "#f2cf78", segs: ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"], desc: "经典高辨识度红白漆面芦苇漂。" },
-    { id: "sakura",        name: "樱花夜光漂",   price: 12000,  swatch: "#f28cb1", accent: "#ffe8f0", body: ["#e4b8c8", "#fff5f9", "#b37c91"], band1: "#f06292", band2: "#ffe082", segs: ["#ff80ab", "#fff176", "#ff80ab", "#f48fb1", "#ff4081"], desc: "粉白樱花涂装，咬钩时柔和亮粉提醒。" },
-    { id: "cyber_blue",    name: "深海荧光蓝漂", price: 35000,  swatch: "#29b6f6", accent: "#80f8ff", body: ["#46789c", "#d8f6ff", "#1f4763"], band1: "#00bcd4", band2: "#80f8ff", segs: ["#00e5ff", "#84ffff", "#29b6f6", "#00e5ff", "#18ffff"], desc: "高亮度深海冷光漂尾，阴雨浓雾水域格外醒目。" },
-    { id: "imperial_gold", name: "黄金皇冠漂",   price: 95000,  swatch: "#e8b948", accent: "#fff3b8", body: ["#b88928", "#fff3bd", "#7d5916"], band1: "#e65100", band2: "#ffd54f", segs: ["#ffd54f", "#ffab00", "#fff59d", "#ffca28", "#ff8f00"], desc: "鎏金漆身配琥珀漂尾，水面波光粼粼。" },
-    { id: "dragon_jade",   name: "龙宫碧玉漂",   price: 200000, swatch: "#26a69a", accent: "#a7ffeb", body: ["#2a7a6c", "#d8fff5", "#174f45"], band1: "#00bfa5", band2: "#f5d67b", segs: ["#64ffda", "#ffd54f", "#1de9b6", "#a7ffeb", "#00e676"], desc: "龙宫秘制翡翠浮漂，灵动通透。" },
+    { id: "default",       name: "经典红白浮漂", tier: "blue",   price: 0,      swatch: "#d94432", accent: "#fffcf0", body: ["#d4cbb4", "#fffcf0", "#9c927a"], band1: "#d94432", band2: "#f2cf78", segs: ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"], desc: "经典高辨识度红白漆面芦苇漂。" },
+    { id: "sakura",        name: "樱花夜光漂",   tier: "blue",   price: 12000,  swatch: "#f28cb1", accent: "#ffe8f0", body: ["#e4b8c8", "#fff5f9", "#b37c91"], band1: "#f06292", band2: "#ffe082", segs: ["#ff80ab", "#fff176", "#ff80ab", "#f48fb1", "#ff4081"], desc: "五瓣樱花水面浮托配夜光顶灯，咬钩亮粉提醒。" },
+    { id: "cyber_blue",    name: "深海荧光蓝漂", tier: "blue",   price: 35000,  swatch: "#29b6f6", accent: "#80f8ff", body: ["#46789c", "#d8f6ff", "#1f4763"], band1: "#00bcd4", band2: "#80f8ff", segs: ["#00e5ff", "#84ffff", "#29b6f6", "#00e5ff", "#18ffff"], desc: "菱形科技浮标配全息扫描环，阴雨浓雾水域格外醒目。" },
+    { id: "imperial_gold", name: "黄金皇冠漂",   tier: "purple", price: 95000,  swatch: "#e8b948", accent: "#fff3b8", body: ["#b88928", "#fff3bd", "#7d5916"], band1: "#e65100", band2: "#ffd54f", segs: ["#ffd54f", "#ffab00", "#fff59d", "#ffca28", "#ff8f00"], desc: "三尖黄金皇冠浮座配旋转十字金芒星光。" },
+    { id: "dragon_jade",   name: "龙宫碧玉漂",   tier: "purple", price: 200000, swatch: "#26a69a", accent: "#a7ffeb", body: ["#2a7a6c", "#d8fff5", "#174f45"], band1: "#00bfa5", band2: "#f5d67b", segs: ["#64ffda", "#ffd54f", "#1de9b6", "#a7ffeb", "#00e676"], desc: "翡翠宝葫芦浮身配卷云金翼与悬浮青金灵珠。" },
   ],
 };
 function skinById(slot, id) {

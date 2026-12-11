@@ -385,3 +385,89 @@ body.mobile-landscape #gameShell.is-rotated { left: 100%; transform-origin: 0 0;
 @media (prefers-reduced-motion: reduce) {
   #resultCard.compact::after { display: none; }
 }
+
+/* ===== CS:GO 风格传奇钓具箱开箱与磨损条 ===== */
+.case-panel {
+  margin: 0 0 14px; padding: 14px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(24, 34, 42, .92), rgba(34, 24, 44, .88));
+  border: 1px solid rgba(242, 206, 118, .35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+.case-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.case-title-wrap { display: flex; flex-direction: column; gap: 4px; }
+.case-title { font-size: 15px; color: #ffe394; letter-spacing: .02em; }
+.case-odds { font-size: 12px; color: rgba(235, 242, 244, .74); }
+.case-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.case-btn { padding: 8px 14px !important; font-weight: 700; }
+.case-btn-ten { background: linear-gradient(135deg, #d89b28, #f2c85b) !important; color: #1b1408 !important; }
+.case-result-box { margin-top: 12px; }
+.case-roller {
+  position: relative; overflow: hidden; height: 92px; border-radius: 10px;
+  background: rgba(10, 14, 18, .86); border: 1px solid rgba(255, 255, 255, .14);
+}
+.case-roller-pin {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%);
+  background: #ffd700; box-shadow: 0 0 10px #ffd700; z-index: 3; pointer-events: none;
+}
+.case-roller-track { display: flex; align-items: center; height: 100%; will-change: transform; }
+.roller-cell {
+  flex: 0 0 128px; height: 76px; margin: 0 0; padding: 6px 8px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  border-right: 1px solid rgba(255, 255, 255, .08); border-bottom: 3px solid #4b69ff;
+  background: rgba(255, 255, 255, .03);
+}
+.roller-cell span { font-size: 11px; color: #edf4f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
+.roller-cell.tier-blue   { border-bottom-color: #4b69ff; }
+.roller-cell.tier-purple { border-bottom-color: #8847ff; }
+.roller-cell.tier-pink   { border-bottom-color: #d32ce6; }
+.roller-cell.tier-red    { border-bottom-color: #eb4b4b; background: rgba(235, 75, 75, .10); }
+.roller-cell.tier-gold   { border-bottom-color: #ffd700; background: rgba(255, 215, 0, .14); }
+.case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.case-grid.single { grid-template-columns: minmax(260px, 420px); }
+.case-drop {
+  padding: 10px 12px; border-radius: 10px; background: rgba(14, 22, 26, .88);
+  border: 1px solid rgba(255, 255, 255, .12); border-top: 3px solid #4b69ff;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.case-drop.tier-blue   { border-top-color: #4b69ff; }
+.case-drop.tier-purple { border-top-color: #8847ff; }
+.case-drop.tier-pink   { border-top-color: #d32ce6; }
+.case-drop.tier-red    { border-top-color: #eb4b4b; box-shadow: 0 0 14px rgba(235, 75, 75, .25); }
+.case-drop.tier-gold   { border-top-color: #ffd700; box-shadow: 0 0 18px rgba(255, 215, 0, .35); background: linear-gradient(145deg, rgba(46, 36, 14, .92), rgba(20, 22, 28, .92)); }
+.drop-top, .drop-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; }
+.drop-tier { font-weight: 700; }
+.drop-slot { color: rgba(235, 242, 244, .6); }
+.drop-mid { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #f6faf8; }
+.skin-swatch.sm { width: 26px; height: 26px; }
+.drop-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; }
+.drop-status { font-size: 11px; color: rgba(235, 242, 244, .75); }
+.drop-status.new { color: #52e89a; font-weight: 700; }
+.drop-status.upgraded { color: #ffd564; font-weight: 700; }
+.drop-equip { padding: 4px 10px !important; font-size: 11px !important; }
+
+/* 皮肤卡片稀有度边条 + 磨损进度条 + 暗金/蓝顶/渐变徽章 */
+.skin-row.skin-tier-blue   { border-left: 3px solid #4b69ff; }
+.skin-row.skin-tier-purple { border-left: 3px solid #8847ff; }
+.skin-row.skin-tier-pink   { border-left: 3px solid #d32ce6; }
+.skin-row.skin-tier-red    { border-left: 3px solid #eb4b4b; }
+.skin-row.skin-tier-gold   { border-left: 3px solid #ffd700; background: linear-gradient(135deg, rgba(48, 38, 16, .45), rgba(16, 26, 28, .72)); }
+.tag.crate-only {
+  background: rgba(255, 215, 0, .14); color: #ffe07d; border: 1px solid rgba(255, 215, 0, .35);
+  padding: 5px 10px; border-radius: 8px; font-size: 12px; white-space: nowrap;
+}
+.skin-wear-wrap { display: flex; flex-direction: column; gap: 4px; margin: 3px 0 4px; }
+.skin-wear-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; }
+.wear-text { font-weight: 700; }
+.badge-st { padding: 1px 6px; border-radius: 4px; background: rgba(255, 138, 42, .22); color: #ffab5e; border: 1px solid rgba(255, 138, 42, .45); font-weight: 700; }
+.badge-bluegem { padding: 1px 6px; border-radius: 4px; background: rgba(56, 152, 255, .24); color: #84c8ff; border: 1px solid rgba(92, 180, 255, .5); font-weight: 700; }
+.badge-seed { padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dce4e8; }
+.badge-fade { padding: 1px 6px; border-radius: 4px; background: linear-gradient(90deg, rgba(168, 72, 255, .3), rgba(255, 108, 168, .3), rgba(255, 208, 72, .3)); color: #fff2c8; border: 1px solid rgba(255, 182, 128, .45); font-weight: 700; }
+.wear-bar {
+  position: relative; height: 5px; width: 100%; max-width: 220px; border-radius: 99px;
+  background: linear-gradient(90deg, #4be88a 0% 7%, #9ee84b 7% 15%, #f2cc4b 15% 38%, #f28c3c 38% 45%, #e8544b 45% 100%);
+  opacity: .9;
+}
+.wear-pin {
+  position: absolute; top: -2px; width: 3px; height: 9px; border-radius: 2px;
+  background: #ffffff; box-shadow: 0 0 4px rgba(0, 0, 0, .9); transform: translateX(-50%);
+}

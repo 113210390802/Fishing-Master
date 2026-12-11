@@ -17,6 +17,7 @@ function defaultSave() {
     collectionRewards: {},    // 水域收集里程碑 loc:count -> true；旧档可领取新奖励
     ownedSkins: { rod: { default: true }, glove: { default: true }, float: { default: true } },
     curSkin: { rod: "default", glove: "default", float: "default" },
+    skinMeta: { rod: {}, glove: {}, float: {} }, // 皮肤磨损值、暗金计数与淬火/渐变模板
     rankTitle: "见习钓手",
     fish: {},                 // 鱼图鉴 id -> { n: 捕获次数, maxW: 最重记录 }
     junk: {},                 // 遗物柜 id -> { n: 捡到次数 }
@@ -24,7 +25,7 @@ function defaultSave() {
     ach: {},                  // 成就 id -> true
     totals: {
       casts: 0, catches: 0, ssr: 0, turtleFreed: 0, axes: 0,
-      coinsEarned: 0, escapes: 0, maxCombo: 0, deepCatches: 0,
+      coinsEarned: 0, escapes: 0, maxCombo: 0, deepCatches: 0, casesOpened: 0,
     },
     updatedAt: 0,
   };
@@ -61,9 +62,11 @@ function normalizeSave(s) {
   const skinSlots = ["rod", "glove", "float"];
   s.ownedSkins = s.ownedSkins && typeof s.ownedSkins === "object" && !Array.isArray(s.ownedSkins) ? s.ownedSkins : {};
   s.curSkin = s.curSkin && typeof s.curSkin === "object" && !Array.isArray(s.curSkin) ? s.curSkin : {};
+  s.skinMeta = s.skinMeta && typeof s.skinMeta === "object" && !Array.isArray(s.skinMeta) ? s.skinMeta : {};
   for (const slot of skinSlots) {
     s.ownedSkins[slot] = Object.assign({ default: true }, s.ownedSkins[slot] && typeof s.ownedSkins[slot] === "object" ? s.ownedSkins[slot] : {});
     if (!s.curSkin[slot] || !s.ownedSkins[slot][s.curSkin[slot]]) s.curSkin[slot] = "default";
+    s.skinMeta[slot] = s.skinMeta[slot] && typeof s.skinMeta[slot] === "object" && !Array.isArray(s.skinMeta[slot]) ? s.skinMeta[slot] : {};
   }
   s.rankTitle = s.rankTitle || "见习钓手";
   s.updatedAt = Number.isFinite(s.updatedAt) ? s.updatedAt : 0;
@@ -101,6 +104,20 @@ function mergeSaves(localRaw, cloudRaw) {
     float: Object.assign({ default: true }, local.ownedSkins?.float, cloud.ownedSkins?.float),
   };
   merged.curSkin = Object.assign({ rod: "default", glove: "default", float: "default" }, primary.curSkin);
+  merged.skinMeta = { rod: {}, glove: {}, float: {} };
+  for (const slot of ["rod", "glove", "float"]) {
+    const ids = new Set([...Object.keys(local.skinMeta?.[slot] || {}), ...Object.keys(cloud.skinMeta?.[slot] || {})]);
+    for (const id of ids) {
+      const a = local.skinMeta?.[slot]?.[id], b = cloud.skinMeta?.[slot]?.[id];
+      if (!a) { merged.skinMeta[slot][id] = Object.assign({}, b); continue; }
+      if (!b) { merged.skinMeta[slot][id] = Object.assign({}, a); continue; }
+      const best = (a.wear ?? 1) <= (b.wear ?? 1) ? a : b;
+      merged.skinMeta[slot][id] = Object.assign({}, best, {
+        statTrak: !!(a.statTrak || b.statTrak),
+        catches: Math.max(a.catches || 0, b.catches || 0),
+      });
+    }
+  }
   merged.ach = Object.assign({}, local.ach, cloud.ach);
   merged.seen = Object.assign({}, local.seen, cloud.seen);
 

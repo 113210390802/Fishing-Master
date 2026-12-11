@@ -2090,27 +2090,148 @@ const Scene = {
 
   paintQuillFloat(ctx, s, glowBoost) {
     const fSkin = typeof skinById === "function" && typeof S !== "undefined" ? skinById("float", S.curSkin?.float) : null;
+    const fid = fSkin?.id || "default";
     const bodyColors = fSkin?.body || ["#d4cbb4", "#fffcf0", "#9c927a"];
     const bodyW = 4.6 * s, bodyH = 10.5 * s;
+    const segColors = fSkin?.segs || ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"];
+    const segLen = 4.2 * s;
+    const t = this.t || 0;
+
+    // 1. 专属水面光晕底座与动态涟漪（高级皮肤）
+    if (fid !== "default") {
+      ctx.save();
+      const pulse = this.reducedMotion ? 1 : 0.78 + 0.25 * Math.sin(t * 3.8);
+      const auraCol = fid === "sakura" ? "255, 160, 198" : fid === "cyber_blue" ? "48, 224, 255" : fid === "imperial_gold" ? "255, 214, 96" : "80, 245, 212";
+      const aura = ctx.createRadialGradient(0, bodyH * 0.45, 0, 0, bodyH * 0.45, 22 * s);
+      aura.addColorStop(0, `rgba(${auraCol}, ${(0.48 * pulse).toFixed(3)})`);
+      aura.addColorStop(1, `rgba(${auraCol}, 0)`);
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.ellipse(0, bodyH * 0.45, 22 * s, 7.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+      if (!this.reducedMotion) {
+        const ringPhase = (t * 0.9) % 1;
+        ctx.strokeStyle = `rgba(${auraCol}, ${(0.55 * (1 - ringPhase)).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1, 1.3 * s);
+        ctx.beginPath();
+        ctx.ellipse(0, bodyH * 0.45, (8 + ringPhase * 18) * s, (2.6 + ringPhase * 5.8) * s, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. 按皮肤绘制专属浮漂形态（非千篇一律的椭圆）
     const bg = ctx.createLinearGradient(-bodyW, 0, bodyW, 0);
     bg.addColorStop(0, bodyColors[0]);
     bg.addColorStop(0.45, bodyColors[1]);
     bg.addColorStop(1, bodyColors[2]);
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(24, 38, 38, 0.55)";
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
 
-    ctx.fillStyle = fSkin?.band1 || "#d94432";
-    ctx.fillRect(-bodyW * 0.72, -bodyH * 0.55, bodyW * 1.44, bodyH * 0.28);
-    ctx.fillStyle = fSkin?.band2 || "#f2cf78";
-    ctx.fillRect(-bodyW * 0.78, -bodyH * 0.28, bodyW * 1.56, bodyH * 0.14);
+    if (fid === "sakura") {
+      // 樱花夜光漂：水面五瓣樱花浮托 + 水滴花蕾身 + 顶部发光花苞
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + (this.reducedMotion ? 0 : Math.sin(t * 1.4) * 0.12);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255, 206, 224, 0.92)" : "rgba(244, 152, 186, 0.9)";
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(a) * 7.8 * s, bodyH * 0.42 + Math.sin(a) * 2.6 * s, 5.2 * s, 2.3 * s, a * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(0, -bodyH * 1.05);
+      ctx.bezierCurveTo(bodyW * 1.3, -bodyH * 0.35, bodyW * 1.15, bodyH * 0.72, 0, bodyH * 0.92);
+      ctx.bezierCurveTo(-bodyW * 1.15, bodyH * 0.72, -bodyW * 1.3, -bodyH * 0.35, 0, -bodyH * 1.05);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(130, 52, 82, 0.55)"; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.restore();
+    } else if (fid === "cyber_blue") {
+      // 深海荧光蓝漂：菱形八面体科技浮标 + 双侧发光翼 + 旋转扫描环
+      ctx.save();
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(0, -bodyH * 1.12);
+      ctx.lineTo(bodyW * 1.28, -bodyH * 0.12);
+      ctx.lineTo(bodyW * 0.85, bodyH * 0.65);
+      ctx.lineTo(0, bodyH * 1.02);
+      ctx.lineTo(-bodyW * 0.85, bodyH * 0.65);
+      ctx.lineTo(-bodyW * 1.28, -bodyH * 0.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#80f8ff"; ctx.lineWidth = 1.1; ctx.stroke();
+      // 两侧悬浮科技翼片
+      ctx.fillStyle = "rgba(0, 229, 255, 0.82)";
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sign * bodyW * 1.35, -bodyH * 0.3);
+        ctx.lineTo(sign * bodyW * 2.25, -bodyH * 0.65);
+        ctx.lineTo(sign * bodyW * 1.95, bodyH * 0.15);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 环绕倾斜全息光环
+      ctx.strokeStyle = "rgba(128, 248, 255, 0.88)";
+      ctx.lineWidth = Math.max(1, 1.3 * s);
+      ctx.beginPath();
+      ctx.ellipse(0, -bodyH * 0.08, bodyW * 2.2, bodyW * 0.65, this.reducedMotion ? 0.25 : Math.sin(t * 2.2) * 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (fid === "imperial_gold") {
+      // 黄金皇冠漂：宝瓶金身 + 三尖镂空皇冠浮座 + 顶部琥珀宝石
+      ctx.save();
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(0, -bodyH * 1.02);
+      ctx.bezierCurveTo(bodyW * 1.35, -bodyH * 0.55, bodyW * 1.45, bodyH * 0.55, 0, bodyH * 0.96);
+      ctx.bezierCurveTo(-bodyW * 1.45, bodyH * 0.55, -bodyW * 1.35, -bodyH * 0.55, 0, -bodyH * 1.02);
+      ctx.fill();
+      ctx.strokeStyle = "#8a5a10"; ctx.lineWidth = 1; ctx.stroke();
+      // 三尖黄金皇冠底座
+      ctx.fillStyle = "#ffd54f";
+      ctx.strokeStyle = "#9e6808"; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-bodyW * 1.55, bodyH * 0.22);
+      ctx.lineTo(-bodyW * 1.85, -bodyH * 0.45);
+      ctx.lineTo(-bodyW * 0.72, -bodyH * 0.05);
+      ctx.lineTo(0, -bodyH * 0.65);
+      ctx.lineTo(bodyW * 0.72, -bodyH * 0.05);
+      ctx.lineTo(bodyW * 1.85, -bodyH * 0.45);
+      ctx.lineTo(bodyW * 1.55, bodyH * 0.22);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    } else if (fid === "dragon_jade") {
+      // 龙宫碧玉漂：祥云翡翠宝葫芦身 + 卷云金翼 + 环绕水泡
+      ctx.save();
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.ellipse(0, -bodyH * 0.42, bodyW * 0.86, bodyH * 0.55, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, bodyH * 0.34, bodyW * 1.24, bodyH * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#a7ffeb"; ctx.lineWidth = 1; ctx.stroke();
+      // 两侧金纹祥云翼
+      ctx.strokeStyle = "#f5d67b"; ctx.lineWidth = Math.max(1.2, 1.5 * s);
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sign * bodyW * 1.05, 0);
+        ctx.quadraticCurveTo(sign * bodyW * 2.1, -bodyH * 0.52, sign * bodyW * 1.65, -bodyH * 0.12);
+        ctx.quadraticCurveTo(sign * bodyW * 2.25, bodyH * 0.28, sign * bodyW * 1.15, bodyH * 0.46);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(24, 38, 38, 0.55)";
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
 
-    const segColors = fSkin?.segs || ["#ff4633", "#ffe159", "#55f29b", "#ff5938", "#ff3b28"];
-    const segLen = 4.2 * s;
+      ctx.fillStyle = fSkin?.band1 || "#d94432";
+      ctx.fillRect(-bodyW * 0.72, -bodyH * 0.55, bodyW * 1.44, bodyH * 0.28);
+      ctx.fillStyle = fSkin?.band2 || "#f2cf78";
+      ctx.fillRect(-bodyW * 0.78, -bodyH * 0.28, bodyW * 1.56, bodyH * 0.14);
+    }
+
+    // 3. 漂尾目数
     ctx.lineCap = "butt";
     segColors.forEach((col, i) => {
       const y0 = -bodyH - i * segLen;
@@ -2121,8 +2242,78 @@ const Scene = {
       ctx.lineTo(0, y0 - segLen * 0.86);
       ctx.stroke();
     });
-    if (glowBoost || SCENES3[this.loc].night) {
-      const topY = -bodyH - segLen * 4.5;
+
+    // 4. 漂顶专属饰件与实时动态微粒
+    const topY = -bodyH - segLen * 4.8;
+    if (fid !== "default") {
+      ctx.save();
+      const bob = this.reducedMotion ? 0 : Math.sin(t * 4.2) * 2.2 * s;
+      if (fid === "sakura") {
+        // 樱花顶灯 + 飘落微花瓣
+        const gl = ctx.createRadialGradient(0, topY, 0, 0, topY, 13 * s);
+        gl.addColorStop(0, "rgba(255, 168, 206, 0.92)");
+        gl.addColorStop(1, "rgba(255, 168, 206, 0)");
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(0, topY, 13 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffe6f0";
+        ctx.beginPath(); ctx.arc(0, topY, 2.8 * s, 0, Math.PI * 2); ctx.fill();
+        if (!this.reducedMotion) {
+          for (let i = 0; i < 3; i++) {
+            const p = (t * 0.55 + i * 0.33) % 1;
+            const px = Math.sin(t * 2 + i * 2.4) * (9 + p * 8) * s;
+            const py = topY + p * (bodyH + segLen * 5.2);
+            ctx.fillStyle = `rgba(255, 194, 218, ${(0.85 * (1 - p)).toFixed(2)})`;
+            ctx.beginPath(); ctx.ellipse(px, py, 2.4 * s, 1.3 * s, t * 2 + i, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else if (fid === "cyber_blue") {
+        // 双环能量顶灯 + 扫描光圈
+        const gl = ctx.createRadialGradient(0, topY, 0, 0, topY, 15 * s);
+        gl.addColorStop(0, "rgba(80, 244, 255, 0.95)");
+        gl.addColorStop(1, "rgba(80, 244, 255, 0)");
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(0, topY, 15 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#84ffff"; ctx.lineWidth = Math.max(1, 1.2 * s);
+        ctx.beginPath(); ctx.arc(0, topY, (4.2 + Math.sin(t * 6) * 0.9) * s, 0, Math.PI * 2); ctx.stroke();
+      } else if (fid === "imperial_gold") {
+        // 旋转十字金芒星光 + 琥珀红顶珠
+        const gl = ctx.createRadialGradient(0, topY, 0, 0, topY, 15 * s);
+        gl.addColorStop(0, "rgba(255, 230, 128, 0.95)");
+        gl.addColorStop(1, "rgba(255, 200, 64, 0)");
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(0, topY, 15 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.translate(0, topY);
+        ctx.rotate(this.reducedMotion ? 0 : t * 1.4);
+        ctx.fillStyle = "#fff8d6";
+        for (let r = 0; r < 2; r++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, -8.5 * s); ctx.lineTo(1.6 * s, 0); ctx.lineTo(0, 8.5 * s); ctx.lineTo(-1.6 * s, 0);
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (fid === "dragon_jade") {
+        // 悬浮青金灵珠 + 上浮龙宫水泡
+        const orbY = topY - 4 * s + bob;
+        const gl = ctx.createRadialGradient(0, orbY, 0, 0, orbY, 14 * s);
+        gl.addColorStop(0, "rgba(100, 255, 218, 0.95)");
+        gl.addColorStop(1, "rgba(100, 255, 218, 0)");
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(0, orbY, 14 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#d8fff5";
+        ctx.beginPath(); ctx.arc(0, orbY, 3.1 * s, 0, Math.PI * 2); ctx.fill();
+        if (!this.reducedMotion) {
+          for (let i = 0; i < 3; i++) {
+            const p = (t * 0.7 + i * 0.33) % 1;
+            const bx = Math.sin(t * 3 + i * 2.1) * 7 * s;
+            const by = bodyH * 0.4 - p * (bodyH + segLen * 5.6);
+            ctx.strokeStyle = `rgba(140, 255, 232, ${(0.8 * (1 - p)).toFixed(2)})`;
+            ctx.lineWidth = Math.max(0.9, 1.1 * s);
+            ctx.beginPath(); ctx.arc(bx, by, (1.6 + p * 1.6) * s, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    } else if (glowBoost || SCENES3[this.loc].night) {
       const gl = ctx.createRadialGradient(0, topY, 0, 0, topY, 12 * s);
       gl.addColorStop(0, "rgba(255, 120, 72, 0.75)");
       gl.addColorStop(1, "rgba(255, 120, 72, 0)");
@@ -2496,6 +2687,7 @@ const Scene = {
       ctx.save(); ctx.strokeStyle = "#283b35"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(tip.bx, tip.by); ctx.lineTo(tip.x, tip.y); ctx.stroke(); ctx.restore();
     }
+    this.drawRodAndGloveSkinFx(ctx, tip);
     const broken = this.snapFx;
     if (broken?.kind === "rod" && !broken.splashed) {
       ctx.save();ctx.translate(broken.bx, broken.by);ctx.rotate(broken.rot);
@@ -2504,5 +2696,166 @@ const Scene = {
       ctx.beginPath();broken.upperPts.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));ctx.stroke();
       ctx.restore();
     }
+  },
+
+  /* ---------- 鱼竿皮肤沿竿流光/粒子 + 手套皮肤腕部光晕特效 ---------- */
+  drawRodAndGloveSkinFx(ctx, tip) {
+    if (typeof S === "undefined" || typeof TackleRig === "undefined" || !TackleRig.ready || this.snapFx?.kind === "rod") return;
+    const rodId = S.curSkin?.rod || "default";
+    const gloveId = S.curSkin?.glove || "default";
+    if (rodId === "default" && gloveId === "default") return;
+    const t = this.t || 0;
+    const tension = this.rodState().tension || 0;
+
+    ctx.save();
+    // 1. 鱼竿皮肤沿竿能量流光 + 竿尖星芒 + 专属飘散粒子
+    if (rodId !== "default" && typeof TackleRig.projectAt === "function") {
+      const themes = {
+        sakura:        { rgb: "255, 178, 208", core: "#ffeef5", accent: "#f8d48c", kind: "petal" },
+        cobalt:        { rgb: "72, 212, 255",  core: "#d8f8ff", accent: "#62cbf5", kind: "spark" },
+        obsidian_gold: { rgb: "248, 212, 108", core: "#fff6d0", accent: "#ecc464", kind: "diamond" },
+        jade_palace:   { rgb: "96, 245, 208",  core: "#e0fff7", accent: "#f5d67b", kind: "bubble" },
+        crimson_boss:  { rgb: "255, 92, 62",   core: "#ffe2b0", accent: "#ff6e4a", kind: "ember" },
+        doppler_p2:    { rgb: "255, 110, 224", core: "#ffe2fb", accent: "#c858ff", kind: "diamond" },
+        case_hardened: { rgb: "94, 170, 255",  core: "#fff0c8", accent: "#e8b44c", kind: "spark" },
+        fade:          { rgb: "255, 146, 178", core: "#fff6d2", accent: "#ffd452", kind: "diamond" },
+        gem_ruby:      { rgb: "255, 58, 86",   core: "#ffd6dc", accent: "#ff3b52", kind: "diamond" },
+        gem_sapphire:  { rgb: "68, 152, 255",  core: "#d8ecff", accent: "#3b9eff", kind: "diamond" },
+        gem_emerald:   { rgb: "46, 240, 156",  core: "#d8fff0", accent: "#2ef09c", kind: "diamond" },
+      };
+      const th = themes[rodId];
+      if (th) {
+        const pts = [];
+        for (let i = 0; i <= 7; i++) pts.push(TackleRig.projectAt(0.24 + (i / 7) * 0.76));
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        // 沿竿柔和光带 + 流动脉冲高光点
+        ctx.strokeStyle = `rgba(${th.rgb}, ${(0.22 + tension * 0.24).toFixed(3)})`;
+        ctx.lineWidth = 4.2 + tension * 2.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+
+        // 沿竿爬升的能量流光脉冲
+        if (!this.reducedMotion) {
+          const flowK = 0.24 + ((t * (0.55 + tension * 0.7)) % 1) * 0.76;
+          const fp = TackleRig.projectAt(flowK);
+          const fg = ctx.createRadialGradient(fp.x, fp.y, 0, fp.x, fp.y, 20 + tension * 10);
+          fg.addColorStop(0, `rgba(${th.rgb}, 0.72)`);
+          fg.addColorStop(1, `rgba(${th.rgb}, 0)`);
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(fp.x, fp.y, 20 + tension * 10, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 竿尖专属光晕与星芒
+        const tipR = (16 + (this.reducedMotion ? 0 : Math.sin(t * 4) * 3.5) + tension * 10);
+        const tg = ctx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, tipR);
+        tg.addColorStop(0, th.core);
+        tg.addColorStop(0.35, `rgba(${th.rgb}, 0.58)`);
+        tg.addColorStop(1, `rgba(${th.rgb}, 0)`);
+        ctx.fillStyle = tg;
+        ctx.beginPath(); ctx.arc(tip.x, tip.y, tipR, 0, Math.PI * 2); ctx.fill();
+
+        // 竿身专属飘散粒子（零 GC 确定性循环）
+        if (!this.reducedMotion) {
+          const count = th.kind === "ember" ? 12 : 9;
+          for (let i = 0; i < count; i++) {
+            const life = (t * (0.48 + (i % 3) * 0.14 + tension * 0.35) + i * 0.173) % 1;
+            const anchorK = 0.26 + ((i * 0.37) % 0.74);
+            const base = TackleRig.projectAt(anchorK);
+            const a = Math.sin(life * Math.PI) * (0.78 + tension * 0.2);
+            if (th.kind === "petal") {
+              const px = base.x + life * 24 + Math.sin(t * 2.5 + i) * 8;
+              const py = base.y + life * 34;
+              ctx.save();
+              ctx.translate(px, py); ctx.rotate(t * 2 + i * 1.3);
+              ctx.fillStyle = `rgba(${th.rgb}, ${a.toFixed(3)})`;
+              ctx.beginPath(); ctx.ellipse(0, 0, 4.2, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            } else if (th.kind === "spark") {
+              const px = base.x + Math.sin(t * 9 + i * 3.1) * (10 + life * 14);
+              const py = base.y - life * 18 + Math.cos(t * 8 + i) * 6;
+              ctx.strokeStyle = `rgba(${th.rgb}, ${a.toFixed(3)})`;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath(); ctx.moveTo(px - 3, py - 2); ctx.lineTo(px + 2, py + 1); ctx.lineTo(px - 1, py + 4); ctx.stroke();
+            } else if (th.kind === "diamond") {
+              const px = base.x + Math.sin(t * 2 + i * 2.1) * 14;
+              const py = base.y - life * 28;
+              const sz = 2.6 + (1 - life) * 2.4;
+              ctx.fillStyle = `rgba(${th.rgb}, ${a.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(px, py - sz); ctx.lineTo(px + sz * 0.65, py); ctx.lineTo(px, py + sz); ctx.lineTo(px - sz * 0.65, py);
+              ctx.closePath(); ctx.fill();
+            } else if (th.kind === "bubble") {
+              const px = base.x + Math.sin(t * 2.4 + i * 1.9) * 12;
+              const py = base.y - life * 36;
+              ctx.strokeStyle = `rgba(${th.rgb}, ${a.toFixed(3)})`;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.arc(px, py, 2.2 + life * 2.4, 0, Math.PI * 2); ctx.stroke();
+            } else if (th.kind === "ember") {
+              const px = base.x + Math.sin(t * 4.2 + i * 2.3) * (8 + life * 12);
+              const py = base.y - life * (38 + tension * 20);
+              const r = (1 - life * 0.6) * 3.2;
+              ctx.fillStyle = i % 2 === 0 ? `rgba(255, 110, 56, ${a.toFixed(3)})` : `rgba(255, 224, 128, ${a.toFixed(3)})`;
+              ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. 手套皮肤腕部光晕与专属微粒
+    if (gloveId !== "default" && typeof TackleRig.wrists === "function") {
+      const gThemes = {
+        frost:          { rgb: "160, 232, 255", shape: "snow" },
+        stealth:        { rgb: "54, 240, 192",  shape: "pulse" },
+        navy:           { rgb: "102, 184, 255", shape: "star" },
+        crimson:        { rgb: "255, 96, 68",   shape: "ember" },
+        champagne:      { rgb: "255, 224, 128", shape: "star" },
+        sport_hedge:    { rgb: "50, 232, 120",  shape: "pulse" },
+        sport_omega:    { rgb: "255, 212, 59",  shape: "star" },
+        sport_slingshot:{ rgb: "255, 72, 64",   shape: "ember" },
+        sport_pandora:  { rgb: "184, 124, 255", shape: "star" },
+        sport_vice:     { rgb: "255, 88, 178",  shape: "pulse" },
+      };
+      const gt = gThemes[gloveId];
+      const wrists = TackleRig.wrists();
+      if (gt && wrists) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const wPos of [wrists.right, wrists.left]) {
+          if (!wPos) continue;
+          const r = 24 + (this.reducedMotion ? 0 : Math.sin(t * 3.2) * 3.5);
+          const wg = ctx.createRadialGradient(wPos.x, wPos.y, 0, wPos.x, wPos.y, r);
+          wg.addColorStop(0, `rgba(${gt.rgb}, 0.34)`);
+          wg.addColorStop(1, `rgba(${gt.rgb}, 0)`);
+          ctx.fillStyle = wg;
+          ctx.beginPath(); ctx.arc(wPos.x, wPos.y, r, 0, Math.PI * 2); ctx.fill();
+          if (!this.reducedMotion) {
+            for (let i = 0; i < 4; i++) {
+              const p = (t * 0.65 + i * 0.25) % 1;
+              const a = Math.sin(p * Math.PI) * 0.78;
+              const px = wPos.x + Math.cos(t * 1.8 + i * 1.6) * (10 + p * 12);
+              const py = wPos.y - p * 22;
+              ctx.fillStyle = `rgba(${gt.rgb}, ${a.toFixed(3)})`;
+              if (gt.shape === "star") {
+                ctx.beginPath();
+                ctx.moveTo(px, py - 3.2); ctx.lineTo(px + 2, py); ctx.lineTo(px, py + 3.2); ctx.lineTo(px - 2, py);
+                ctx.closePath(); ctx.fill();
+              } else if (gt.shape === "pulse") {
+                ctx.fillRect(px - 3, py - 0.8, 6, 1.6);
+              } else {
+                ctx.beginPath(); ctx.arc(px, py, 1.8 + (1 - p) * 1.4, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   },
 };

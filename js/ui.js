@@ -41,7 +41,7 @@ function uiApplyLayout(root) {
       if (Number.isFinite(value)) el.style[property] = Math.max(0, Math.min(100, value)) + "%";
     });
   }
-  for (const [attribute, property] of [["data-background", "background"], ["data-line-color", "--line-color"]]) {
+  for (const [attribute, property] of [["data-background", "background"], ["data-color", "color"], ["data-line-color", "--line-color"]]) {
     root.querySelectorAll("[" + attribute + "]").forEach(el => {
       const value = el.getAttribute(attribute);
       if (/^#[a-f0-9]{3,8}$/i.test(value)) el.style.setProperty(property, value);
@@ -972,40 +972,171 @@ const ui = {
         uiNode("section", { class: "shop-line-section" }, uiNode("h2", { class: "sec-title" }, "03 ", uiNode("span", null, "钓线 · 强化抗拉与大鱼周旋能力")),
           uiNode("div", { class: "line-list" }, LINES.map((line, i) => this.shopLineRow(save, i, line)))),
         typeof SKINS !== "undefined" ? uiNode("section", { class: "shop-skin-section" },
-          uiNode("h2", { class: "sec-title" }, "04 ", uiNode("span", null, "外观工坊 · 鱼竿涂装 / 手套皮肤 / 浮漂")),
+          uiNode("h2", { class: "sec-title" }, "04 ", uiNode("span", null, "外观工坊 · 传奇钓具箱 / 鱼竿 / 运动手套 / 浮漂")),
+          typeof openSkinCase === "function" ? this.renderCasePanel(save) : null,
           uiNode("div", { class: "book-habitats skin-tabs", role: "group", "aria-label": "外观分类" },
             [["rod", "🎣 鱼竿涂装"], ["glove", "🧤 手套皮肤"], ["float", "🎈 浮漂外观"]].map(([slot, label]) => {
               const active = (this._skinSlot || "rod") === slot;
               return uiNode("button", { type: "button", class: active ? "active" : "", "data-skin-tab": slot, "aria-pressed": String(active) }, label);
             })),
           uiNode("div", { class: "skin-list" }, (SKINS[this._skinSlot || "rod"] || []).map((sk) => this.shopSkinRow(save, this._skinSlot || "rod", sk)))) : null),
-      uiNode("p", { class: "shop-note" }, "不同水域栖息着不同鱼类；准备合适的钓竿和鱼线，再换上目标鱼偏爱的鱼饵。外观工坊提供纯视觉涂装，可消耗多余金币自由收藏与切换。"));
+      uiNode("p", { class: "shop-note" }, "不同水域栖息着不同鱼类；准备合适的钓竿和鱼线，再换上目标鱼偏爱的鱼饵。外观工坊支持自由混搭与金币开箱，抽出更低磨损或暗金计数会自动升级保留，多余皮肤折算返还金币。"));
     view.querySelectorAll("[data-skin-tab]").forEach((btn) => {
       btn.onclick = () => { this._skinSlot = btn.dataset.skinTab; this.renderShop(S); };
+    });
+    view.querySelectorAll("[data-case-open]").forEach((btn) => {
+      btn.onclick = () => this.triggerCaseOpen(Number(btn.dataset.caseOpen) || 1);
     });
     uiApplyLayout(view);
   },
 
+  renderCasePanel(save) {
+    const can1 = save.coins >= CASE_PRICE_SINGLE;
+    const can10 = save.coins >= CASE_PRICE_TEN;
+    const opened = save.totals?.casesOpened || 0;
+    const resultNode = this._caseResultNode || null;
+    return uiNode("div", { class: "case-panel" },
+      uiNode("div", { class: "case-head" },
+        uiNode("div", { class: "case-title-wrap" },
+          uiNode("b", { class: "case-title" }, "🎁 传奇钓具箱 · 宝石鱼竿 & 运动手套"),
+          uiNode("span", { class: "case-odds" }, "★金 2.8% · 隐秘红 6.2% · 保密粉 13% · 受限紫 26% · 军规蓝 52%（十连保底粉+ · 已开 " + opened + " 箱）")),
+        uiNode("div", { class: "case-actions" },
+          uiNode("button", { type: "button", class: "buy case-btn" + (can1 ? "" : " no"), "data-case-open": "1" }, "单抽 " + CASE_PRICE_SINGLE.toLocaleString() + " 🪙"),
+          uiNode("button", { type: "button", class: "buy case-btn case-btn-ten" + (can10 ? "" : " no"), "data-case-open": "10" }, "十连 " + CASE_PRICE_TEN.toLocaleString() + " 🪙"))),
+      resultNode);
+  },
+
+  makeDropCard(drop, compact) {
+    const tierObj = SKIN_TIERS[drop.tier] || SKIN_TIERS.blue;
+    const wi = wearInfo(drop.meta?.wear);
+    const slotLabel = drop.slot === "rod" ? "鱼竿" : drop.slot === "glove" ? "手套" : "浮漂";
+    const statusText = drop.status === "new" ? "NEW 新收藏" : drop.status === "upgraded" ? ("▲ 品相升级 +" + drop.refund.toLocaleString() + "🪙") : ("重复返还 +" + drop.refund.toLocaleString() + "🪙");
+    const tags = [
+      uiNode("span", { class: "drop-wear", "data-color": wi.color }, wi.name + " " + wi.value.toFixed(4)),
+    ];
+    if (drop.meta?.statTrak) tags.push(uiNode("span", { class: "badge-st" }, "StatTrak™"));
+    if (drop.meta?.blueGem) tags.push(uiNode("span", { class: "badge-bluegem" }, "💎 蓝顶 #" + drop.meta.seed));
+    else if (drop.meta?.seed) tags.push(uiNode("span", { class: "badge-seed" }, "#" + drop.meta.seed));
+    if (drop.meta?.fadePct) tags.push(uiNode("span", { class: "badge-fade" }, "渐变 " + drop.meta.fadePct + "%"));
+    return uiNode("div", { class: "case-drop tier-" + drop.tier + (compact ? " compact" : "") },
+      uiNode("div", { class: "drop-top" },
+        uiNode("span", { class: "drop-tier", "data-color": tierObj.color }, tierObj.name),
+        uiNode("span", { class: "drop-slot" }, slotLabel)),
+      uiNode("div", { class: "drop-mid" },
+        uiNode("div", { class: "skin-swatch sm", "aria-hidden": "true" },
+          uiNode("i", { class: "sw-main", "data-background": drop.skin.swatch }),
+          uiNode("i", { class: "sw-accent", "data-background": drop.skin.accent })),
+        uiNode("b", null, drop.skin.name)),
+      uiNode("div", { class: "drop-tags" }, tags),
+      uiNode("div", { class: "drop-foot" },
+        uiNode("span", { class: "drop-status " + drop.status }, statusText),
+        uiNode("button", { type: "button", class: "buy equip-bait drop-equip", "data-type": "skin", "data-slot": drop.slot, "data-skin": drop.skin.id }, "穿戴")));
+  },
+
+  triggerCaseOpen(count) {
+    if (this._caseRolling) return;
+    const res = openSkinCase(count);
+    if (!res || !res.drops?.length) return;
+    const drops = res.drops;
+    const hasGold = drops.some((d) => d.tier === "gold");
+    const hasRed = drops.some((d) => d.tier === "red");
+    if (count === 10 || this.reducedMotion) {
+      if (hasGold || hasRed) AudioFX.ach?.();
+      else AudioFX.click?.();
+      this._caseResultNode = uiNode("div", { class: "case-result-box" },
+        uiNode("div", { class: "case-grid" + (count === 1 ? " single" : "") }, drops.map((d) => this.makeDropCard(d, count === 10))));
+      this.renderShop(S);
+      if (hasGold) this.toast("★ 出金了！恭喜开出极其罕见外观！");
+      return;
+    }
+    // 单抽 CS:GO 横向滚动转盘动画
+    this._caseRolling = true;
+    const win = drops[0];
+    const byTier = casePoolByTier();
+    const stripItems = [];
+    const winIdx = 22;
+    for (let i = 0; i < 28; i++) {
+      if (i === winIdx) {
+        stripItems.push({ skin: win.skin, tier: win.tier });
+      } else {
+        const fake = rollSingleCaseItem(byTier, false);
+        stripItems.push({ skin: fake.skin, tier: fake.tier });
+      }
+    }
+    const track = uiNode("div", { class: "case-roller-track" },
+      stripItems.map((it) => uiNode("div", { class: "roller-cell tier-" + it.tier },
+        uiNode("div", { class: "skin-swatch sm", "aria-hidden": "true" },
+          uiNode("i", { class: "sw-main", "data-background": it.skin.swatch }),
+          uiNode("i", { class: "sw-accent", "data-background": it.skin.accent })),
+        uiNode("span", null, it.skin.name))));
+    this._caseResultNode = uiNode("div", { class: "case-result-box" },
+      uiNode("div", { class: "case-roller" },
+        uiNode("div", { class: "case-roller-pin", "aria-hidden": "true" }),
+        track));
+    this.renderShop(S);
+    requestAnimationFrame(() => {
+      const liveTrack = document.querySelector(".case-roller-track");
+      const roller = document.querySelector(".case-roller");
+      if (!liveTrack || !roller) { this._caseRolling = false; return; }
+      const cellW = 128;
+      const jitter = (Math.random() - 0.5) * 44;
+      const targetX = winIdx * cellW + cellW / 2 - roller.clientWidth / 2 + jitter;
+      liveTrack.style.transform = "translateX(0px)";
+      void liveTrack.offsetWidth;
+      liveTrack.style.transition = "transform 2.6s cubic-bezier(0.12, 0.85, 0.18, 1)";
+      liveTrack.style.transform = `translateX(${-Math.max(0, targetX)}px)`;
+      AudioFX.click?.();
+      setTimeout(() => {
+        this._caseRolling = false;
+        if (win.tier === "gold" || win.tier === "red") AudioFX.ach?.();
+        else AudioFX.click?.();
+        this._caseResultNode = uiNode("div", { class: "case-result-box" },
+          uiNode("div", { class: "case-grid single" }, [this.makeDropCard(win, false)]));
+        this.renderShop(S);
+        if (win.tier === "gold") this.toast("★ 出金了！恭喜开出「" + win.skin.name + "」！");
+      }, 2750);
+    });
+  },
+
   shopSkinRow(save, slot, sk) {
-    const owned = !!(save.ownedSkins?.[slot]?.[sk.id] || sk.price === 0);
+    const owned = !!(save.ownedSkins?.[slot]?.[sk.id] || sk.id === "default");
     const active = (save.curSkin?.[slot] || "default") === sk.id;
+    const tierObj = SKIN_TIERS[sk.tier || "blue"] || SKIN_TIERS.blue;
+    const meta = save.skinMeta?.[slot]?.[sk.id] || null;
     let btn;
     if (active) {
       btn = uiNode("span", { class: "tag equipped" }, "✔ 穿戴中");
     } else if (owned) {
       btn = uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "skin", "data-slot": slot, "data-skin": sk.id }, "换上此款");
+    } else if (sk.crateOnly) {
+      btn = uiNode("span", { class: "tag crate-only" }, "🎁 钓具箱限定");
     } else {
       const afford = save.coins >= sk.price;
       btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "skin", "data-slot": slot, "data-skin": sk.id }, sk.price.toLocaleString() + " 🪙 购买");
     }
-    return uiNode("div", { class: "shoprow skin-row" + (active ? " cur" : "") },
+    let metaNode = null;
+    if (owned && sk.id !== "default") {
+      const wi = wearInfo(meta?.wear);
+      const badges = [
+        uiNode("span", { class: "wear-text", "data-color": wi.color }, wi.name + " " + wi.value.toFixed(4)),
+      ];
+      if (meta?.statTrak) badges.push(uiNode("span", { class: "badge-st" }, "StatTrak™ · 钓获 " + (meta.catches || 0)));
+      if (meta?.blueGem) badges.push(uiNode("span", { class: "badge-bluegem" }, "💎 蓝顶 #" + meta.seed));
+      else if (meta?.seed) badges.push(uiNode("span", { class: "badge-seed" }, "模板 #" + meta.seed));
+      if (meta?.fadePct) badges.push(uiNode("span", { class: "badge-fade" }, "渐变 " + meta.fadePct + "%"));
+      const bar = uiNode("div", { class: "wear-bar", "aria-hidden": "true" },
+        uiNode("i", { class: "wear-pin", "data-left-pct": (wi.value * 100).toFixed(2) }));
+      metaNode = uiNode("div", { class: "skin-wear-wrap" }, uiNode("div", { class: "skin-wear-meta" }, badges), bar);
+    }
+    return uiNode("div", { class: "shoprow skin-row skin-tier-" + (sk.tier || "blue") + (active ? " cur" : "") },
       uiNode("div", { class: "skin-swatch", "aria-hidden": "true" },
         uiNode("i", { class: "sw-main", "data-background": sk.swatch }),
         uiNode("i", { class: "sw-accent", "data-background": sk.accent })),
       uiNode("div", { class: "shopinfo" },
         uiNode("div", { class: "shop-title-row" },
           uiNode("b", null, sk.name),
-          uiNode("span", { class: "equip-tier" }, sk.price === 0 ? "默认" : (owned ? "已收藏" : "典藏外观"))),
+          uiNode("span", { class: "equip-tier", "data-color": tierObj.color }, sk.id === "default" ? "默认" : tierObj.name)),
+        metaNode,
         uiNode("span", null, sk.desc)),
       btn);
   },

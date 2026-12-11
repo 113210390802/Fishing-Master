@@ -34,7 +34,7 @@
             <button id="locationToggle" class="hud-button location-toggle" type="button" data-scene-menu="location" aria-controls="locationMenu" aria-expanded="false" aria-label="切换钓场" title="切换钓场">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg><span id="currentLocation">四万十川</span><span class="hud-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
-            <div id="weatherChip" class="hidden" title=""></div>
+            <button id="weatherChip" class="hud-button weather-chip hidden" type="button" data-scene-menu="weather" aria-controls="weatherMenu" aria-expanded="false" aria-label="切换天气卡" title=""></button>
           </div>
           <div class="scene-tools">
             <button id="baitToggle" class="hud-button" type="button" data-scene-menu="bait" aria-controls="baitMenu" aria-expanded="false" aria-label="切换鱼饵" title="切换鱼饵"><span id="currentBaitIcon" aria-hidden="true">🪱</span><span id="currentBaitLabel">红蚯蚓</span><span class="hud-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></button>
@@ -52,6 +52,11 @@
           <div class="scene-menu-head"><strong id="baitMenuTitle">鱼饵</strong><div class="menu-head-actions"><span id="currentBaitName">红蚯蚓</span><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭鱼饵菜单">×</button></div></div>
           <div id="baitBar" role="group" aria-label="切换当前鱼饵"></div>
           <p class="menu-note" id="baitMenuNote">选择鱼饵，未拥有的可用金币购买。</p>
+        </div>
+        <div id="weatherMenu" class="scene-menu hidden" role="dialog" aria-labelledby="weatherMenuTitle">
+          <div class="scene-menu-head"><strong id="weatherMenuTitle">天气切换卡</strong><div class="menu-head-actions"><span id="currentWeatherName">晴朗</span><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭天气卡菜单">×</button></div></div>
+          <div id="weatherCardBar" role="group" aria-label="使用或购买一次性天气切换卡"></div>
+          <p class="menu-note" id="weatherMenuNote">一次性消耗品：使用后立即切换天气并持续 6 竿。</p>
         </div>
         <div id="settingsMenu" class="scene-menu hidden" role="dialog" aria-labelledby="settingsMenuTitle">
           <div class="scene-menu-head"><strong id="settingsMenuTitle">垂钓设置</strong><button type="button" class="menu-close" data-close-scene-menu aria-label="关闭垂钓设置">×</button></div>

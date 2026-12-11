@@ -456,6 +456,21 @@ body.mobile-landscape #gameShell.is-rotated { left: 100%; transform-origin: 0 0;
   padding: 5px 10px; border-radius: 8px; font-size: 12px; white-space: nowrap;
 }
 .skin-wear-wrap { display: flex; flex-direction: column; gap: 4px; margin: 3px 0 4px; }
+.bait-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.weather-card-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 9px; background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .08); margin-bottom: 6px;
+}
+.weather-card-row.active { border-color: rgba(173, 196, 142, .55); background: rgba(173, 196, 142, .1); }
+.weather-card-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.weather-card-info b { font-size: 13px; color: #f0f6f2; }
+.weather-card-info small { font-size: 11px; color: rgba(215, 232, 224, .75); line-height: 1.35; }
+.weather-card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.weather-card-ico {
+  width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); flex-shrink: 0;
+}
 .skin-wear-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; }
 .wear-text { font-weight: 700; }
 .badge-st { padding: 1px 6px; border-radius: 4px; background: rgba(255, 138, 42, .22); color: #ffab5e; border: 1px solid rgba(255, 138, 42, .45); font-weight: 700; }

@@ -230,9 +230,21 @@
       buyOrEquipSkin(b.dataset.slot, b.dataset.skin);
       return;
     }
+    if (b.dataset.type === "weather-buy") {
+      buyWeatherCard(b.dataset.weather);
+      return;
+    }
+    if (b.dataset.type === "weather-use") {
+      useWeatherCard(b.dataset.weather);
+      return;
+    }
     const idx = parseInt(b.dataset.idx, 10);
     if (b.classList.contains("equip-bait")) {
       selectBait(idx);
+      return;
+    }
+    if (b.dataset.type === "bait-reroll") {
+      rerollBaitWear(idx);
       return;
     }
     if (b.classList.contains("no")) { ui.toast("金币不足!"); return; }

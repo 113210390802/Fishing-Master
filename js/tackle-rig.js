@@ -479,8 +479,9 @@ let activeBlankTexKey = '';
     const skinId=(rodSkin && rodSkin.id!=='default')?rodSkin.id:'default';
     const rodMeta=S.skinMeta?.rod?.[skinId] || null;
     const rodWear=rodMeta && Number.isFinite(rodMeta.wear) ? Math.max(0,Math.min(1,rodMeta.wear)) : (skinId==='default'?0:0.12);
+    const rodFx=skinId==='default'?0:(typeof wearFxScale==='function'?wearFxScale(rodWear):(rodWear>=0.38?0:1));
     const pulse=s.reducedMotion?1:(0.78+0.28*Math.sin(s.t*3.2)+tension*0.65);
-    const wearShine=Math.max(0.45,1-rodWear*0.48);
+    const wearShine=rodFx;
     if(skinId!=='default'){
       const wantTex=!!rodSkin.finish || rodWear>=0.07;
       const wearBucket=Math.round(rodWear*20);
@@ -534,16 +535,48 @@ let activeBlankTexKey = '';
               bg.fillStyle='#'+(rodSkin.blank>>>0).toString(16).padStart(6,'0');
               bg.fillRect(0,0,128,512);
             }
-            // CS:GO 真实磨损划痕与金属露底（wear >= 0.07 起渐进出现）
+            // CS:GO 真实磨损做旧：褪色氧化 + 大块掉漆露底碳布/金属 + 节口磨白（wear >= 0.07 起渐进，战痕累累一眼可见）
             if(rodWear>=0.07){
-              const scratchN=Math.floor(rodWear*130);
               let ws=1337+wearBucket*97;
               const wr=()=>{ws=(Math.imul(ws,1664525)+1013904223)>>>0;return ws/4294967296;};
+              // 1) 整体漆面氧化褪色与污渍蒙层（FT/WW/BS 明显变暗发旧）
+              if(rodWear>=0.15){
+                const grime=Math.min(0.62,(rodWear-0.12)*0.72);
+                bg.fillStyle=`rgba(34,36,38,${grime.toFixed(2)})`;
+                bg.fillRect(0,0,128,512);
+              }
+              // 2) 大块环向掉漆斑块：露出深灰碳布底材与暗银金属（宽幅才能在细竿身上清晰可见）
+              if(rodWear>=0.18){
+                const chipN=Math.floor((rodWear-0.12)*38);
+                for(let k=0;k<chipN;k++){
+                  const cy=wr()*512, ch=10+wr()*34*rodWear, cw=34+wr()*96*rodWear;
+                  const cx=wr()*128;
+                  bg.fillStyle=k%3===0?`rgba(118,124,128,${(0.45+rodWear*0.45).toFixed(2)})`:`rgba(26,29,32,${(0.55+rodWear*0.42).toFixed(2)})`;
+                  bg.beginPath(); bg.ellipse(cx,cy,cw*0.5,ch*0.5,(wr()-0.5)*0.4,0,Math.PI*2); bg.fill();
+                }
+              }
+              // 3) 破损不堪/战痕累累：节口大面积磨穿 + 锈蚀暗斑
+              if(rodWear>=0.38){
+                for(const jy of [96, 210, 325, 430]){
+                  const bh=14+rodWear*24;
+                  bg.fillStyle=`rgba(22,24,26,${(0.62+rodWear*0.32).toFixed(2)})`;
+                  bg.fillRect(0,jy-bh*0.5,128,bh);
+                  bg.fillStyle=`rgba(130,134,136,${(0.32+rodWear*0.30).toFixed(2)})`;
+                  bg.fillRect(0,jy-bh*0.18,128,bh*0.36);
+                }
+                const rustN=Math.floor((rodWear-0.32)*28);
+                for(let k=0;k<rustN;k++){
+                  bg.fillStyle=`rgba(88,56,34,${(0.32+rodWear*0.35).toFixed(2)})`;
+                  bg.beginPath(); bg.ellipse(wr()*128,wr()*512,18+wr()*36,12+wr()*26,wr()*Math.PI,0,Math.PI*2); bg.fill();
+                }
+              }
+              // 4) 细碎刮痕
+              const scratchN=Math.floor(rodWear*95);
               for(let k=0;k<scratchN;k++){
-                const sx=wr()*128, sy=wr()*512, len=8+wr()*28*rodWear;
-                bg.strokeStyle=k%3===0?`rgba(165,172,178,${(0.28+rodWear*0.48).toFixed(2)})`:`rgba(28,32,36,${(0.32+rodWear*0.52).toFixed(2)})`;
-                bg.lineWidth=1+wr()*2.6*rodWear;
-                bg.beginPath(); bg.moveTo(sx,sy); bg.lineTo(sx+(wr()-0.5)*len,sy+len); bg.stroke();
+                const sx=wr()*128, sy=wr()*512, len=10+wr()*34*rodWear;
+                bg.strokeStyle=k%3===0?`rgba(165,172,178,${(0.35+rodWear*0.5).toFixed(2)})`:`rgba(20,22,25,${(0.45+rodWear*0.5).toFixed(2)})`;
+                bg.lineWidth=1.5+wr()*3.2*rodWear;
+                bg.beginPath(); bg.moveTo(sx,sy); bg.lineTo(sx+(wr()-0.5)*len*1.2,sy+len); bg.stroke();
               }
             }
             bTex=new T.CanvasTexture(bc); bTex.colorSpace=T.SRGBColorSpace;
@@ -554,21 +587,24 @@ let activeBlankTexKey = '';
         blankMaterial.needsUpdate=true;
       }
       blankMaterial.color.setHex(wantTex?0xffffff:rodSkin.blank);
-      blankMaterial.roughness=Math.min(0.82,(rodSkin.roughness ?? .24)+rodWear*0.42);
-      blankMaterial.metalness=Math.max(0.18,(rodSkin.metalness ?? .58)-rodWear*0.25);
+      blankMaterial.roughness=Math.min(0.96,(rodSkin.roughness ?? .24)+rodWear*0.72);
+      blankMaterial.metalness=Math.max(0.06,(rodSkin.metalness ?? .58)-rodWear*0.52);
       blankMaterial.emissive.setHex(rodSkin.ring ?? rodSkin.blank);
       blankMaterial.emissiveIntensity=(rodSkin.finish==='gem'?.34:.14)*pulse*wearShine;
-      gripMaterial.color.setHex(rodSkin.grip);
-      dark.color.setHex(rodSkin.dark);
-      metal.color.setHex(rodSkin.metal);
-      accent.color.setHex(rodSkin.ring);
+      const dullK=rodWear>=0.15?Math.min(0.72,(rodWear-0.12)*0.85):0;
+      const dullColor=(hex,targetHex)=>{const c=new T.Color(hex);if(dullK>0)c.lerp(new T.Color(targetHex),dullK);return c;};
+      gripMaterial.color.copy(dullColor(rodSkin.grip,0x2a2a2a));
+      dark.color.copy(dullColor(rodSkin.dark,0x2b2e30));
+      metal.color.copy(dullColor(rodSkin.metal,0x64686b));
+      accent.color.copy(dullColor(rodSkin.ring,0x5a5e61));
       if(skinFxMat){
-        skinFxMat.color.setHex(rodSkin.ring ?? rodSkin.metal);
+        skinFxMat.color.copy(dullColor(rodSkin.ring ?? rodSkin.metal,0x585c60));
         skinFxMat.emissive.setHex(rodSkin.ring ?? rodSkin.blank);
         skinFxMat.emissiveIntensity=(rodSkin.finish==='gem'?1.45:1.05)*pulse*wearShine;
+        skinFxMat.opacity=wearShine>0?(.55+.38*wearShine):0;
       }
       if(skinAccentMat){
-        skinAccentMat.color.setHex(rodSkin.metal ?? 0xf4d284);
+        skinAccentMat.color.copy(dullColor(rodSkin.metal ?? 0xf4d284,0x5a5e61));
         skinAccentMat.emissive.setHex(rodSkin.blank ?? 0x222222);
         skinAccentMat.emissiveIntensity=.22*pulse*wearShine;
       }
@@ -583,20 +619,28 @@ let activeBlankTexKey = '';
       accent.color.setHex(0x8b9276);
     }
     if(skinOrnaments){
-      const ornKey=rodSkin?.finish==='gem'?'gem':(rodSkin?.finish?'finish':skinId);
+      const ornKey=rodFx>0?(rodSkin?.finish==='gem'?'gem':(rodSkin?.finish?'finish':skinId)):'none';
       if(activeRodSkinId!==ornKey){
         activeRodSkinId=ornKey;
         for(const [k,g] of Object.entries(skinOrnaments))g.visible=(k===ornKey);
       }
       const activeG=skinOrnaments[ornKey];
-      if(activeG && !s.reducedMotion){
-        const spd=1+tension*1.8;
-        (activeG.userData.spinRings||[]).forEach((g,idx)=>{g.rotation.y=s.t*(idx%2===0?1.35:-1.1)*spd;});
-        (activeG.userData.spinGems||[]).forEach(g=>{g.rotation.y=s.t*1.6*spd;});
-        (activeG.userData.orbiters||[]).forEach(g=>{g.rotation.y=s.t*2.1*spd;g.position.y=.175+Math.sin(s.t*2.4)*.008;});
+      if(activeG){
+        const hasFx=rodFx>0;
+        (activeG.userData.spinRings||[]).forEach((g,idx)=>{
+          g.visible=hasFx;
+          if(hasFx && !s.reducedMotion)g.rotation.y=s.t*(idx%2===0?1.35:-1.1)*(1+tension*1.8)*(.65+.35*rodFx);
+        });
+        (activeG.userData.orbiters||[]).forEach(g=>{
+          g.visible=hasFx;
+          if(hasFx && !s.reducedMotion){g.rotation.y=s.t*2.1*(1+tension*1.8)*(.65+.35*rodFx);g.position.y=.175+Math.sin(s.t*2.4)*.008;}
+        });
+        if(hasFx && !s.reducedMotion){
+          (activeG.userData.spinGems||[]).forEach(g=>{g.rotation.y=s.t*1.6*(1+tension*1.8);});
+        }
       }
       if(midOrnament){
-        const showMid=skinId!=='default' && maxLength>.56;
+        const showMid=skinId!=='default' && rodFx>0 && maxLength>.56;
         midOrnament.visible=showMid;
         if(showMid){
           const ms=.52, mp=pointAt(ms), mt=tangentAt(ms);
@@ -609,6 +653,9 @@ let activeBlankTexKey = '';
       }
     }
     const gloveId=S.curSkin?.glove || 'default';
+    const gloveWear=S.skinMeta?.glove?.[gloveId]?.wear;
+    const gWearVal=Number.isFinite(gloveWear)?Math.max(0,Math.min(1,gloveWear)):(gloveId==='default'?0:0.12);
+    const gloveFx=gloveId==='default'?0:(typeof wearFxScale==='function'?wearFxScale(gWearVal):(gWearVal>=0.38?0:1));
     if(gloveCuffR && gloveCuffL){
       const cuffThemes={
         frost:{fx:0x9be4ff,ac:0xd8eeff,set:'frost'},
@@ -626,7 +673,7 @@ let activeBlankTexKey = '';
       if(theme){
         gloveCuffMat.color.setHex(theme.fx);
         gloveCuffMat.emissive.setHex(theme.fx);
-        gloveCuffMat.emissiveIntensity=.95*pulse;
+        gloveCuffMat.emissiveIntensity=.95*pulse*gloveFx;
         gloveAccentMat.color.setHex(theme.ac);
       }
       if(activeGloveCuffId!==gloveId){
@@ -636,7 +683,7 @@ let activeBlankTexKey = '';
           for(const [k,g] of Object.entries(cuff.userData.sets))g.visible=(k===targetSet);
         }
       }
-      const showGlove=!!theme;
+      const showGlove=!!theme && (theme.set==='sport' || gloveFx>0);
       gloveCuffR.visible=showGlove;
       gloveCuffL.visible=showGlove && leftArm.mesh.visible;
       if(showGlove){
@@ -644,18 +691,16 @@ let activeBlankTexKey = '';
         const rPos=rp.wrist.clone().addScaledVector(rDir,.022);
         gloveCuffR.position.copy(rPos);
         gloveCuffR.quaternion.setFromUnitVectors(AY,rDir);
-        if(!s.reducedMotion)gloveCuffR.rotateY(s.t*1.2);
+        if(!s.reducedMotion && gloveFx>0 && theme.set!=='sport')gloveCuffR.rotateY(s.t*1.2);
         if(gloveCuffL.visible){
           const lDir=lp.elbow.clone().sub(lp.wrist).normalize();
           const lPos=lp.wrist.clone().addScaledVector(lDir,.022);
           gloveCuffL.position.copy(lPos);
           gloveCuffL.quaternion.setFromUnitVectors(AY,lDir);
-          if(!s.reducedMotion)gloveCuffL.rotateY(-s.t*1.2);
+          if(!s.reducedMotion && gloveFx>0 && theme.set!=='sport')gloveCuffL.rotateY(-s.t*1.2);
         }
       }
     }
-    const gloveWear=S.skinMeta?.glove?.[gloveId]?.wear;
-    const gWearVal=Number.isFinite(gloveWear)?Math.max(0,Math.min(1,gloveWear)):(gloveId==='default'?0:0.12);
     const gloveCacheKey=gloveId+':'+Math.round(gWearVal*15);
     if(baseHandImage && gloveCacheKey!==activeGloveSkinId && typeof skinById==='function'){
       activeGloveSkinId=gloveCacheKey;
@@ -843,15 +888,19 @@ let activeBlankTexKey = '';
             g.fillRect(W*.155,H*.58,W*.072,H*.11);
             g.strokeStyle=pal.line; g.lineWidth=Math.max(3,W*.006);
             g.strokeRect(W*.145,H*.568,W*.092,H*.134);
-            // 4. CS:GO 手套磨损擦伤质感（gWearVal >= 0.10 时在指节与手背出现磨白/擦痕）
+            // 4. CS:GO 手套磨损做旧（渐进褪色 + 指节/手背磨白破皮擦伤，战痕累累一眼可见）
             if(gWearVal>=0.10){
+              if(gWearVal>=0.18){
+                g.fillStyle=`rgba(38,35,32,${Math.min(0.46,(gWearVal-0.14)*0.55).toFixed(2)})`;
+                g.fillRect(0,0,W,H);
+              }
               let gs=7919+Math.round(gWearVal*100)*31;
               const gr=()=>{gs=(Math.imul(gs,1664525)+1013904223)>>>0;return gs/4294967296;};
-              const marks=Math.floor(gWearVal*160);
+              const marks=Math.floor(gWearVal*210);
               for(let k=0;k<marks;k++){
                 const mx=gr()*W, my=gr()*H;
-                g.fillStyle=k%2===0?`rgba(52,48,44,${(0.18+gWearVal*0.36).toFixed(2)})`:`rgba(160,154,146,${(0.14+gWearVal*0.28).toFixed(2)})`;
-                g.beginPath(); g.ellipse(mx,my,W*(0.005+gr()*0.022*gWearVal),W*(0.003+gr()*0.010*gWearVal),gr()*Math.PI,0,Math.PI*2); g.fill();
+                g.fillStyle=k%3===0?`rgba(176,168,158,${(0.24+gWearVal*0.44).toFixed(2)})`:`rgba(40,36,33,${(0.28+gWearVal*0.46).toFixed(2)})`;
+                g.beginPath(); g.ellipse(mx,my,W*(0.008+gr()*0.032*gWearVal),W*(0.005+gr()*0.016*gWearVal),gr()*Math.PI,0,Math.PI*2); g.fill();
               }
             }
             g.restore();

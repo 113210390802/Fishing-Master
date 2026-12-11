@@ -58,6 +58,7 @@ const ui = {
     this.refreshTop(save);
     this.renderLocbar(save);
     this.renderBaitBar(save);
+    this.renderWeatherMenu(save);
     this.refreshLetterBadge(save);
     this.setBtn("🎣 按住抛竿");
     this.setTip("按住抛竿，松手抛出");
@@ -251,8 +252,38 @@ const ui = {
     const W = WEATHERS[w];
     if (!W) return;
     chip.textContent = W.emoji + " " + W.name;
-    chip.title = W.desc;
+    chip.title = W.desc + "（点击打开天气切换卡）";
     chip.classList.remove("hidden");
+    const nameEl = this.el("currentWeatherName");
+    if (nameEl) nameEl.textContent = W.emoji + " " + W.name;
+  },
+
+  renderWeatherMenu(save) {
+    const wrap = this.el("weatherCardBar");
+    if (!wrap || typeof WEATHER_CARDS === "undefined") return;
+    wrap.replaceChildren();
+    const cards = save.weatherCards || {};
+    WEATHER_CARDS.forEach((c) => {
+      const count = cards[c.id] || 0;
+      const isCur = G.weather === c.id;
+      const row = document.createElement("div");
+      row.className = "weather-card-row" + (isCur ? " active" : "");
+      const info = uiNode("div", { class: "weather-card-info" },
+        uiNode("b", null, c.emoji + " " + c.name + (count > 0 ? " ×" + count : "")),
+        uiNode("small", null, c.desc));
+      const actions = document.createElement("div");
+      actions.className = "weather-card-actions";
+      if (count > 0) {
+        const useBtn = uiNode("button", { type: "button", class: "buy equip-bait" }, "使用");
+        useBtn.onclick = () => { if (useWeatherCard(c.id)) this.closeSceneMenu(); };
+        actions.appendChild(useBtn);
+      }
+      const buyBtn = uiNode("button", { type: "button", class: "buy" + (save.coins >= c.price ? "" : " no") }, c.price.toLocaleString() + "🪙");
+      buyBtn.onclick = () => buyWeatherCard(c.id);
+      actions.appendChild(buyBtn);
+      row.append(info, actions);
+      wrap.appendChild(row);
+    });
   },
 
   updateCombo(c, mult) {
@@ -971,8 +1002,11 @@ const ui = {
           uiNode("div", { class: "shoplist" }, BAITS.map((b, i) => this.shopBaitRow(save, i, b)))),
         uiNode("section", { class: "shop-line-section" }, uiNode("h2", { class: "sec-title" }, "03 ", uiNode("span", null, "钓线 · 强化抗拉与大鱼周旋能力")),
           uiNode("div", { class: "line-list" }, LINES.map((line, i) => this.shopLineRow(save, i, line)))),
+        typeof WEATHER_CARDS !== "undefined" ? uiNode("section", { class: "shop-line-section" },
+          uiNode("h2", { class: "sec-title" }, "04 ", uiNode("span", null, "一次性天气切换卡 · 立即改写水域天象")),
+          uiNode("div", { class: "line-list" }, WEATHER_CARDS.map((card) => this.shopWeatherCardRow(save, card)))) : null,
         typeof SKINS !== "undefined" ? uiNode("section", { class: "shop-skin-section" },
-          uiNode("h2", { class: "sec-title" }, "04 ", uiNode("span", null, "外观工坊 · 传奇钓具箱 / 鱼竿 / 运动手套 / 浮漂")),
+          uiNode("h2", { class: "sec-title" }, "05 ", uiNode("span", null, "外观工坊 · 传奇钓具箱 / 鱼竿 / 运动手套 / 浮漂")),
           typeof openSkinCase === "function" ? this.renderCasePanel(save) : null,
           uiNode("div", { class: "book-habitats skin-tabs", role: "group", "aria-label": "外观分类" },
             [["rod", "🎣 鱼竿涂装"], ["glove", "🧤 手套皮肤"], ["float", "🎈 浮漂外观"]].map(([slot, label]) => {
@@ -1117,8 +1151,11 @@ const ui = {
     let metaNode = null;
     if (owned && sk.id !== "default") {
       const wi = wearInfo(meta?.wear);
+      const fxScale = typeof wearFxScale === "function" ? wearFxScale(wi.value) : (wi.value >= 0.38 ? 0 : 1);
+      const fxLabel = fxScale >= 0.95 ? "✨ 满配特效" : fxScale >= 0.65 ? "✨ 精致特效" : fxScale > 0 ? "✨ 微光特效" : "无特效";
       const badges = [
         uiNode("span", { class: "wear-text", "data-color": wi.color }, wi.name + " " + wi.value.toFixed(4)),
+        uiNode("span", { class: "badge-seed", "data-color": fxScale > 0 ? wi.color : "#8c989c" }, fxLabel),
       ];
       if (meta?.statTrak) badges.push(uiNode("span", { class: "badge-st" }, "StatTrak™ · 钓获 " + (meta.catches || 0)));
       if (meta?.blueGem) badges.push(uiNode("span", { class: "badge-bluegem" }, "💎 蓝顶 #" + meta.seed));
@@ -1163,21 +1200,57 @@ const ui = {
   shopBaitRow(save, idx, b) {
     const owned = !!(save.ownedBaits?.[idx] || idx <= (save.baitLv || 0));
     const cur = (save.curBait ?? save.baitLv ?? 0) === idx;
-    let btn;
+    const rerollCost = Math.max(200, Math.round(b.price * 0.5));
+    let actionNode;
     if (owned && cur) {
-      btn = uiNode("span", { class: "tag equipped" }, "✔ 挂钩中");
+      actionNode = uiNode("div", { class: "bait-actions" },
+        uiNode("span", { class: "tag equipped" }, "✔ 挂钩中"),
+        uiNode("button", { type: "button", class: "buy" + (save.coins >= rerollCost ? "" : " no"), "data-type": "bait-reroll", "data-idx": idx, title: "重刷鱼饵品相，保留更低磨损" }, rerollCost + " 🪙 刷品相"));
     } else if (owned) {
-      btn = uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "bait", "data-idx": idx }, "换上此饵");
+      actionNode = uiNode("div", { class: "bait-actions" },
+        uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "bait", "data-idx": idx }, "换上此饵"),
+        uiNode("button", { type: "button", class: "buy" + (save.coins >= rerollCost ? "" : " no"), "data-type": "bait-reroll", "data-idx": idx, title: "重刷鱼饵品相，保留更低磨损" }, rerollCost + " 🪙 刷品相"));
     } else {
       const afford = save.coins >= b.price;
-      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "bait", "data-idx": idx }, b.price + " 🪙 解锁");
+      actionNode = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "bait", "data-idx": idx }, b.price + " 🪙 解锁");
+    }
+    let metaNode = null;
+    if (owned) {
+      const wi = wearInfo(save.baitMeta?.[b.id]?.wear);
+      const fxScale = typeof wearFxScale === "function" ? wearFxScale(wi.value) : (wi.value >= 0.38 ? 0 : 1);
+      const fxLabel = fxScale >= 0.95 ? "✨ 满配特效" : fxScale >= 0.65 ? "✨ 精致特效" : fxScale > 0 ? "✨ 微光特效" : "无特效";
+      const badges = [
+        uiNode("span", { class: "wear-text", "data-color": wi.color }, wi.name + " " + wi.value.toFixed(4)),
+        uiNode("span", { class: "badge-seed", "data-color": fxScale > 0 ? wi.color : "#8c989c" }, fxLabel),
+      ];
+      const bar = uiNode("div", { class: "wear-bar", "aria-hidden": "true" },
+        uiNode("i", { class: "wear-pin", "data-left-pct": (wi.value * 100).toFixed(2) }));
+      metaNode = uiNode("div", { class: "skin-wear-wrap" }, uiNode("div", { class: "skin-wear-meta" }, badges), bar);
     }
     const eqSrc = typeof FishArt !== "undefined" && FishArt.equipmentImage ? FishArt.equipmentImage("bait", idx) : "";
     const icon = eqSrc ? uiNode("img", { class: "equipment-img", src: eqSrc, alt: b.name, draggable: "false" }) : null;
     return uiNode("div", { class: "shoprow tier-" + idx + (cur ? " cur" : "") }, uiNode("div", { class: "equipment-art" }, icon),
       uiNode("div", { class: "shopinfo" }, uiNode("div", { class: "shop-title-row" },
         uiNode("b", null, b.emoji + " " + b.name), uiNode("span", { class: "equip-tier" }, "快捷键 " + (idx + 1))),
-        uiNode("span", null, b.desc)), btn);
+        metaNode,
+        uiNode("span", null, b.desc)), actionNode);
+  },
+
+  shopWeatherCardRow(save, card) {
+    const count = save.weatherCards?.[card.id] || 0;
+    const isCur = G.weather === card.id;
+    const afford = save.coins >= card.price;
+    const actions = uiNode("div", { class: "bait-actions" },
+      count > 0 ? uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "weather-use", "data-weather": card.id }, "立即使用 (×" + count + ")") : null,
+      uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "weather-buy", "data-weather": card.id }, card.price.toLocaleString() + " 🪙 购买"));
+    return uiNode("div", { class: "shoprow weather-shop-row" + (isCur ? " cur" : "") },
+      uiNode("div", { class: "weather-card-ico", "aria-hidden": "true" }, card.emoji),
+      uiNode("div", { class: "shopinfo" },
+        uiNode("div", { class: "shop-title-row" },
+          uiNode("b", null, card.name),
+          uiNode("span", { class: "equip-tier" }, count > 0 ? "持有 " + count + " 张" : "一次性消耗")),
+        uiNode("span", null, card.desc)),
+      actions);
   },
 
   shopLineRow(save, idx, line) {

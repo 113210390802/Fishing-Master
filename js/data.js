@@ -30,11 +30,11 @@ const LINES = [
 
 /* 对口鱼饵(购买后永久解锁进饵盒，可在水边随时自由切换以针对不同洲的稀有红鱼!) */
 const BAITS = [
-  { id: "worm",   name: "红蚯蚓",       emoji: "🪱", price: 0,    desc: "万能天然基础饵，淡水与近岸常见鱼通吃。" },
-  { id: "shrimp", name: "活南极磷虾",   emoji: "🦐", price: 350,  desc: "鲜甜海味！腔棘鱼、湄公巨鲶、巨口鲨与乌贼龙虾最爱。" },
-  { id: "frog",   name: "雷蛙拟饵",     emoji: "🐸", price: 1200, desc: "水面系泳姿逼真！巨骨舌鱼、黄金河虎、鳄雀鳝与狗鱼最爱。" },
-  { id: "meat",   name: "特制鲜肉块",   emoji: "🥩", price: 3200, desc: "浓烈血腥诱惑！尼斯湖怪鱼、红肚食人鱼、大白鲨最爱。" },
-  { id: "lure",   name: "大师幻彩路亚", emoji: "✨", price: 8500, desc: "折射七彩炫光！蓝枪鱼、樱鳟王、黄金神鲷与深渊魔神鱼最爱。" },
+  { id: "worm",   name: "红蚯蚓",       emoji: "🪱", price: 0,    desc: "万能天然基础饵，淡水与近岸常见鱼通吃。",               fx: { rgb: "238, 126, 108", core: "#ffe6dc", kind: "scent" } },
+  { id: "shrimp", name: "活南极磷虾",   emoji: "🦐", price: 350,  desc: "鲜甜海味！腔棘鱼、湄公巨鲶、巨口鲨与乌贼龙虾最爱。",   fx: { rgb: "102, 232, 248", core: "#e4fcff", kind: "plankton" } },
+  { id: "frog",   name: "雷蛙拟饵",     emoji: "🐸", price: 1200, desc: "水面系泳姿逼真！巨骨舌鱼、黄金河虎、鳄雀鳝与狗鱼最爱。", fx: { rgb: "98, 232, 138",  core: "#dcffe8", kind: "ripple" } },
+  { id: "meat",   name: "特制鲜肉块",   emoji: "🥩", price: 3200, desc: "浓烈血腥诱惑！尼斯湖怪鱼、红肚食人鱼、大白鲨最爱。",   fx: { rgb: "238, 78, 88",   core: "#ffd0cc", kind: "chum" } },
+  { id: "lure",   name: "大师幻彩路亚", emoji: "✨", price: 8500, desc: "折射七彩炫光！蓝枪鱼、樱鳟王、黄金神鲷与深渊魔神鱼最爱。", fx: { rgb: "255, 202, 122", core: "#fff7dc", kind: "prism" } },
 ];
 
 /* CS:GO 风格外观稀有度与磨损品相体系 */
@@ -55,6 +55,15 @@ function wearInfo(w) {
   if (v < 0.38) return { code: "FT", name: "久经沙场", color: "#f2cc4b", value: v };
   if (v < 0.45) return { code: "WW", name: "破损不堪", color: "#f28c3c", value: v };
   return { code: "BS", name: "战痕累累", color: "#e8544b", value: v };
+}
+
+/* 磨损品相对特效强度的统一映射：破损不堪(>=0.38)与战痕累累(>=0.45)完全关闭特效，其余三档逐档递减 */
+function wearFxScale(w) {
+  const v = Math.max(0, Math.min(0.9999, Number.isFinite(w) ? w : 0.12));
+  if (v >= 0.38) return 0;
+  if (v < 0.07) return 1;
+  if (v < 0.15) return 0.72;
+  return 0.42;
 }
 
 /* 钓手外观皮肤（纯外观装饰，消耗后期金币，零额外包体积；自由混搭不绑套装） */
@@ -169,6 +178,14 @@ const WEATHERS = {
   storm: { name: "雷暴", emoji: "⛈️", rareMul: 1.85, biteMul: 0.72, winMul: 0.88, wMul: 1.1,  drainMul: 1.12, desc: "巨浪翻涌！传说与红鱼 Boss 概率暴涨，但控竿更难！" },
   fog:   { name: "浓雾", emoji: "🌫️", rareMul: 0.9,  biteMul: 1.05, winMul: 1.1,  wMul: 1.25, drainMul: 0.98, desc: "迷雾藏巨物！鱼体重量 +25%，水怪级大鱼偏爱雾境。" },
 };
+
+/* 一次性天气切换卡（金币购买，消耗 1 张立即切换当前天气并持续 6 竿） */
+const WEATHER_CARDS = [
+  { id: "sunny", name: "晴空切换卡", emoji: "☀️", price: 600,  casts: 6, desc: "消耗 1 张：立即切换为晴朗（持续 6 竿），控竿更稳。" },
+  { id: "rain",  name: "唤雨切换卡", emoji: "🌧️", price: 1800, casts: 6, desc: "消耗 1 张：立即切换为阵雨（持续 6 竿），史诗/传说概率 +50%。" },
+  { id: "fog",   name: "召雾切换卡", emoji: "🌫️", price: 2400, casts: 6, desc: "消耗 1 张：立即切换为浓雾（持续 6 竿），鱼体重量 +25%。" },
+  { id: "storm", name: "雷暴切换卡", emoji: "⛈️", price: 4200, casts: 6, desc: "消耗 1 张：立即切换为雷暴（持续 6 竿），史诗/传说 +85% 且咬钩加快！" },
+];
 
 /* 远投深水区:力度阈值与加成 */
 const DEEP_POWER = 0.72;

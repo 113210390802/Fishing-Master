@@ -872,6 +872,7 @@ function buyLine(i) {
 function buyBait(i) {
   if (!canChangeTackle() || !Number.isInteger(i) || !BAITS[i]) return;
   S.ownedBaits = S.ownedBaits || { 0: true };
+  S.baitMeta = S.baitMeta || {};
   if (S.ownedBaits[i]) {
     selectBait(i);
     return;
@@ -880,13 +881,45 @@ function buyBait(i) {
   S.coins -= BAITS[i].price;
   S.ownedBaits[i] = true;
   S.baitLv = Math.max(S.baitLv || 0, i);
+  const wear = rollWearValue();
+  S.baitMeta[BAITS[i].id] = { wear };
   S.curBait = i;
-  ui.toast("已装备 " + BAITS[i].emoji + " " + BAITS[i].name);
+  const wi = wearInfo(wear);
+  ui.toast("已装备 " + BAITS[i].emoji + " " + BAITS[i].name + " · " + wi.name + " " + wear.toFixed(4));
   ui.refreshTop(S);
   ui.renderBaitBar?.(S);
   ui.renderShop(S);
   AudioFX.chest();
   checkAchievements();
+  saveNow(S);
+}
+
+function rerollBaitWear(i) {
+  if (!canChangeTackle() || !Number.isInteger(i) || !BAITS[i]) return;
+  S.ownedBaits = S.ownedBaits || { 0: true };
+  if (!S.ownedBaits[i]) return;
+  const b = BAITS[i];
+  const cost = Math.max(200, Math.round(b.price * 0.5));
+  if (S.coins < cost) {
+    ui.toast("金币不足，重刷品相需要 " + cost.toLocaleString() + " 🪙");
+    return;
+  }
+  S.coins -= cost;
+  S.baitMeta = S.baitMeta || {};
+  const prevWear = S.baitMeta[b.id]?.wear ?? 1;
+  const nextWear = rollWearValue();
+  const wi = wearInfo(nextWear);
+  if (nextWear < prevWear) {
+    S.baitMeta[b.id] = { wear: nextWear };
+    ui.toast("✨ " + b.name + " 品相提升为 " + wi.name + " (" + nextWear.toFixed(4) + ")！");
+    AudioFX.ach?.();
+  } else {
+    ui.toast(b.name + " 抽到 " + wi.name + " (" + nextWear.toFixed(4) + ")，已保留更优品相");
+    AudioFX.click?.();
+  }
+  ui.refreshTop(S);
+  ui.renderBaitBar?.(S);
+  ui.renderShop?.(S);
   saveNow(S);
 }
 
@@ -908,6 +941,52 @@ function selectBait(i) {
   ui.renderBaitBar?.(S);
   ui.renderShop?.(S);
   saveNow(S);
+}
+
+function buyWeatherCard(weatherId) {
+  const card = typeof WEATHER_CARDS !== "undefined" ? WEATHER_CARDS.find((c) => c.id === weatherId) : null;
+  if (!card) return false;
+  if (S.coins < card.price) {
+    ui.toast("金币不足，购买「" + card.name + "」需要 " + card.price.toLocaleString() + " 🪙");
+    return false;
+  }
+  S.coins -= card.price;
+  S.weatherCards = S.weatherCards || { sunny: 0, rain: 0, fog: 0, storm: 0 };
+  S.weatherCards[card.id] = (S.weatherCards[card.id] || 0) + 1;
+  AudioFX.coin?.();
+  ui.toast("已购买 " + card.emoji + " " + card.name + " ×1（当前持有 " + S.weatherCards[card.id] + " 张）");
+  ui.refreshTop(S);
+  ui.renderWeatherMenu?.(S);
+  ui.renderShop?.(S);
+  saveNow(S);
+  return true;
+}
+
+function useWeatherCard(weatherId) {
+  const card = typeof WEATHER_CARDS !== "undefined" ? WEATHER_CARDS.find((c) => c.id === weatherId) : null;
+  const W = WEATHERS[weatherId];
+  if (!card || !W) return false;
+  S.weatherCards = S.weatherCards || { sunny: 0, rain: 0, fog: 0, storm: 0 };
+  if ((S.weatherCards[weatherId] || 0) <= 0) {
+    ui.toast("没有「" + card.name + "」，可先用金币购买！");
+    return false;
+  }
+  if (G.state === STATE.REEL || G.state === STATE.RESULT) {
+    ui.toast("搏鱼或结算完成后再使用天气卡吧！");
+    return false;
+  }
+  S.weatherCards[weatherId]--;
+  G.weather = weatherId;
+  G.weatherLeft = card.casts || 6;
+  Scene.setWeather(weatherId);
+  AudioFX.rain?.(weatherId === "rain" || weatherId === "storm");
+  AudioFX.ach?.();
+  ui.showWeather(weatherId);
+  ui.renderWeatherMenu?.(S);
+  ui.renderShop?.(S);
+  ui.toast(W.emoji + " 已使用「" + card.name + "」，天气切换为" + W.name + "（持续 " + G.weatherLeft + " 竿）！");
+  saveNow(S);
+  return true;
 }
 
 function claimLetter(letterId) {

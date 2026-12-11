@@ -18,6 +18,8 @@ function defaultSave() {
     ownedSkins: { rod: { default: true }, glove: { default: true }, float: { default: true } },
     curSkin: { rod: "default", glove: "default", float: "default" },
     skinMeta: { rod: {}, glove: {}, float: {} }, // 皮肤磨损值、暗金计数与淬火/渐变模板
+    baitMeta: { worm: { wear: 0.12 } },           // 鱼饵磨损值(id -> { wear })
+    weatherCards: { sunny: 0, rain: 0, fog: 0, storm: 0 }, // 一次性天气切换卡库存
     rankTitle: "见习钓手",
     fish: {},                 // 鱼图鉴 id -> { n: 捕获次数, maxW: 最重记录 }
     junk: {},                 // 遗物柜 id -> { n: 捡到次数 }
@@ -52,9 +54,19 @@ function normalizeSave(s) {
   }
   s.ownedBaits = Object.assign({ 0: true }, s.ownedBaits || {});
   for (let i = 0; i <= (s.baitLv || 0); i++) s.ownedBaits[i] = true;
+  s.baitMeta = s.baitMeta && typeof s.baitMeta === "object" && !Array.isArray(s.baitMeta) ? s.baitMeta : {};
+  s.weatherCards = Object.assign({ sunny: 0, rain: 0, fog: 0, storm: 0 }, s.weatherCards && typeof s.weatherCards === "object" && !Array.isArray(s.weatherCards) ? s.weatherCards : {});
+  for (const k of ["sunny", "rain", "fog", "storm"]) {
+    s.weatherCards[k] = Math.max(0, Math.floor(Number(s.weatherCards[k]) || 0));
+  }
   if (typeof BAITS !== "undefined") {
     s.baitLv = Math.max(0, Math.min(BAITS.length - 1, s.baitLv || 0));
     if (!s.ownedBaits[s.curBait]) s.curBait = s.baitLv;
+    BAITS.forEach((b, idx) => {
+      if (s.ownedBaits[idx] && (!s.baitMeta[b.id] || !Number.isFinite(s.baitMeta[b.id].wear))) {
+        s.baitMeta[b.id] = { wear: 0.12 };
+      }
+    });
   }
   s.letters = s.letters || {};
   s.seen = s.seen && typeof s.seen === "object" && !Array.isArray(s.seen) ? s.seen : {};
@@ -117,6 +129,18 @@ function mergeSaves(localRaw, cloudRaw) {
         catches: Math.max(a.catches || 0, b.catches || 0),
       });
     }
+  }
+  merged.baitMeta = {};
+  const baitIds = new Set([...Object.keys(local.baitMeta || {}), ...Object.keys(cloud.baitMeta || {})]);
+  for (const id of baitIds) {
+    const a = local.baitMeta?.[id], b = cloud.baitMeta?.[id];
+    if (!a) { merged.baitMeta[id] = Object.assign({}, b); continue; }
+    if (!b) { merged.baitMeta[id] = Object.assign({}, a); continue; }
+    merged.baitMeta[id] = { wear: Math.min(a.wear ?? 1, b.wear ?? 1) };
+  }
+  merged.weatherCards = {};
+  for (const k of ["sunny", "rain", "fog", "storm"]) {
+    merged.weatherCards[k] = Math.max(local.weatherCards?.[k] || 0, cloud.weatherCards?.[k] || 0);
   }
   merged.ach = Object.assign({}, local.ach, cloud.ach);
   merged.seen = Object.assign({}, local.seen, cloud.seen);

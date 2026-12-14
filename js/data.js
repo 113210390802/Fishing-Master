@@ -30,7 +30,7 @@ const LINES = [
 
 /* 对口鱼饵(购买后永久解锁进饵盒，可在水边随时自由切换以针对不同洲的稀有红鱼!) */
 const BAITS = [
-  { id: "worm",   name: "红蚯蚓",       emoji: "🪱", price: 0,    desc: "万能天然基础饵，淡水与近岸常见鱼通吃。",               fx: { rgb: "238, 126, 108", core: "#ffe6dc", kind: "scent" } },
+  { id: "worm",   name: "红蚯蚓",       emoji: "🐛", price: 0,    desc: "万能天然基础饵，淡水与近岸常见鱼通吃。",               fx: { rgb: "238, 126, 108", core: "#ffe6dc", kind: "scent" } },
   { id: "shrimp", name: "活南极磷虾",   emoji: "🦐", price: 350,  desc: "鲜甜海味！腔棘鱼、湄公巨鲶、巨口鲨与乌贼龙虾最爱。",   fx: { rgb: "102, 232, 248", core: "#e4fcff", kind: "plankton" } },
   { id: "frog",   name: "雷蛙拟饵",     emoji: "🐸", price: 1200, desc: "水面系泳姿逼真！巨骨舌鱼、黄金河虎、鳄雀鳝与狗鱼最爱。", fx: { rgb: "98, 232, 138",  core: "#dcffe8", kind: "ripple" } },
   { id: "meat",   name: "特制鲜肉块",   emoji: "🥩", price: 3200, desc: "浓烈血腥诱惑！尼斯湖怪鱼、红肚食人鱼、大白鲨最爱。",   fx: { rgb: "238, 78, 88",   core: "#ffd0cc", kind: "chum" } },
@@ -271,7 +271,7 @@ const FISHES = [
   // ---- 6. 非洲·开普敦深洋 (capetown) ----
   { id: "horsemack",   name: "好望角竹荚鱼", emoji: "🐟", loc: "capetown", rarity: "N",   prefBait: "shrimp", wMin: 0.2,  wMax: 1.2,  base: 34,  flavor: "寒暖洋流交汇处的肥美银鱼，刺少肉甜。" },
   { id: "squid",       name: "开普敦长枪乌贼", emoji: "🦑", loc: "capetown", rarity: "R", prefBait: "shrimp", wMin: 0.5,  wMax: 3.6,  base: 118, flavor: "夜航灯下成群浮起，出水时还会喷射墨汁抗议。" },
-  { id: "sawshark",    name: "印度洋锯齿鲨", emoji: "🪚", loc: "capetown", rarity: "R",   prefBait: "shrimp", wMin: 4.0,  wMax: 18.5, base: 135, flavor: "吻部延伸出锋利双排骨锯的奇特深海鲨。" },
+  { id: "sawshark",    name: "印度洋锯齿鲨", emoji: "🦈", loc: "capetown", rarity: "R",   prefBait: "shrimp", wMin: 4.0,  wMax: 18.5, base: 135, flavor: "吻部延伸出锋利双排骨锯的奇特深海鲨。" },
   { id: "gt",          name: "浪人鲹 GT",    emoji: "💥", loc: "capetown", rarity: "SR",  prefBait: "lure",   wMin: 10.0, wMax: 65.0, base: 320, flavor: "暴力美学的代名词，第一波冲刺足以拉弯重型船竿！" },
   { id: "mola",        name: "远洋翻车鱼",   emoji: "🐋", loc: "capetown", rarity: "SR",  prefBait: "shrimp", wMin: 80.0, wMax: 520.0, base: 340, flavor: "慢悠悠漂在海面晒太阳的温柔巨无霸。" },
   { id: "kraken",      name: "好望角大王乌贼", emoji: "🐙", loc: "capetown", rarity: "SSR", prefBait: "shrimp", wMin: 35.0, wMax: 185.0, base: 920, flavor: "从千米海沟浮上的深渊巨妖，吸盘比碗口还大！" },
@@ -279,7 +279,7 @@ const FISHES = [
   { id: "coelacanth",  name: "活化石腔棘鱼", emoji: "👑", loc: "capetown", rarity: "SSR", prefBait: "shrimp", boss: true, wMin: 25.0, wMax: 98.0, base: 1350, flavor: "【悬赏红鱼】《挑战世界篇》头号传奇！跨越三亿六千万年的远古肉鳍活化石！" },
 
   // ---- 7. 幻境·海底龙宫 (ryugu) ----
-  { id: "jellyfish",   name: "龙宫琉璃水母", emoji: "🪼", loc: "ryugu",    rarity: "N",   prefBait: "shrimp", wMin: 0.2,  wMax: 2.5,  base: 45,  flavor: "伞盖流淌着星辰般的紫蓝荧光，仿佛龙宫飘出的宫灯。" },
+  { id: "jellyfish",   name: "龙宫琉璃水母", emoji: "🎐", loc: "ryugu",    rarity: "N",   prefBait: "shrimp", wMin: 0.2,  wMax: 2.5,  base: 45,  flavor: "伞盖流淌着星辰般的紫蓝荧光，仿佛龙宫飘出的宫灯。" },
   { id: "hairtail",    name: "银龙太刀鱼",   emoji: "🗡️", loc: "ryugu",    rarity: "R",   prefBait: "lure",   wMin: 0.8,  wMax: 4.8,  base: 155, flavor: "浑身如镜面冷银锻造，在幽海中竖立游弋如宝刀出鞘。" },
   { id: "lobster",     name: "龙宫锦绣龙虾", emoji: "🦞", loc: "ryugu",    rarity: "SR",  prefBait: "shrimp", wMin: 1.2,  wMax: 6.8,  base: 380, flavor: "披挂翡翠与流金甲胄的虾中贵族，龙王宴席上的珍馐。" },
   { id: "oarfish",     name: "龙宫使者皇带鱼", emoji: "🎗️", loc: "ryugu",  rarity: "SR",  prefBait: "shrimp", wMin: 18.0, wMax: 140.0, base: 440, flavor: "银白长躯配赤红冠羽，古人相传它是来自海底龙宫的信使！" },
@@ -297,7 +297,7 @@ const JUNKS = [
   { id: "goggles",   name: "珊瑚礁深潜镜",   emoji: "🥽", loc: "hawaii",   rarity: "T", recycle: 15,   w: 28, flavor: "镜片里还倒映着夏威夷五彩斑斓的珊瑚礁。" },
   { id: "boot",      name: "老船长防水靴",   emoji: "👢", loc: "capetown", rarity: "T", recycle: 18,   w: 28, flavor: "走遍七大洋的老水手长靴，钓鱼界永恒的经典。" },
   { id: "chest",     name: "大航海黄金宝箱", emoji: "🧰", loc: "all",      rarity: "T", recycle: 25,   w: 12, special: "chest", flavor: "沉睡海底百年的橡木镶金宝箱，打开有惊喜金币！" },
-  { id: "axe",       name: "海神黄金三叉斧", emoji: "🪓", loc: "all",      rarity: "T", recycle: 5000, w: 1,  special: "axe",   flavor: "海神微笑着浮出水面：「这把纯金战斧，是勇敢钓师的奖赏！」" },
+  { id: "axe",       name: "海神黄金三叉斧", emoji: "🔱", loc: "all",      rarity: "T", recycle: 5000, w: 1,  special: "axe",   flavor: "海神微笑着浮出水面：「这把纯金战斧，是勇敢钓师的奖赏！」" },
 ];
 
 /* 爷爷的挑战信件 (致敬《挑战世界篇》邮件/短信稀有鱼线索与巡回悬赏任务!) */

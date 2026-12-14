@@ -596,13 +596,13 @@ function winCatch() {
     let gain, title, btn;
     if (item.special === "axe") {
       S.totals.axes++;
-      gain = item.recycle || 5000; title = "海神显灵!!"; btn = "收下黄金战斧 🪙+" + gain;
+      gain = item.recycle || 5000; title = "海神显灵!!"; btn = "收下黄金战斧 💰+" + gain;
     } else if (item.special === "chest") {
       gain = 80 + Math.floor(Math.random() * 521);
       title = "钓到了…大航海宝箱?!"; btn = "打开宝箱!";
     } else {
       gain = Math.max(1, Math.round(item.recycle * mult));
-      title = "捞起了远洋遗物"; btn = "回收遗物 🪙+" + gain;
+      title = "捞起了远洋遗物"; btn = "回收遗物 💰+" + gain;
     }
     p = { item, kind: item.special || "junk", isNew, gain, title, btn, flavor: item.flavor, mult: item.special ? 1 : mult };
   } else {
@@ -619,7 +619,7 @@ function winCatch() {
     if (isHuge) gain = Math.round(gain * 1.3);
     gain = Math.max(1, Math.round(gain * mult));
     if (item.rarity === "SSR") S.totals.ssr++;
-    let title = item.boss ? "👑 成功降伏悬赏红鱼 BOSS !!" : "钓到了!", btn = "收入鱼护换赏金 🪙+" + gain;
+    let title = item.boss ? "👑 成功降伏悬赏红鱼 BOSS !!" : "钓到了!", btn = "收入鱼护换赏金 💰+" + gain;
     if (item.special === "seaturtle") {
       S.totals.turtleFreed++;
       gain = 150; title = "遇见海洋守护神绿海龟!"; btn = "温柔放生海龟 🐢";
@@ -654,11 +654,11 @@ function gameConfirmResult(p) {
   ui.renderLocbar(S);
   ui.renderBaitBar?.(S);
   ui.refreshLetterBadge?.(S);
-  ui.toast((p.kind === "seaturtle" ? "🐢 海龟回家了 " : "") + "🪙+" + p.gain);
+  ui.toast((p.kind === "seaturtle" ? "🐢 海龟回家了 " : "") + "💰+" + p.gain);
   if (p.item && typeof GRANDPA_LETTERS !== "undefined") {
     const hitLetter = GRANDPA_LETTERS.find((l) => l.targetId === p.item.id && !S.letters?.[l.id]);
     if (hitLetter) {
-      ui.toast("✉️ 达成爷爷挑战信件！打开【世界航线 / 爷爷来信】领取悬赏 +" + hitLetter.reward + "🪙！");
+      ui.toast("✉️ 达成爷爷挑战信件！打开【世界航线 / 爷爷来信】领取悬赏 +" + hitLetter.reward + "💰！");
     }
   }
   ui.setTip("再抛一竿?");
@@ -684,7 +684,7 @@ function buyOrEquipSkin(slot, skinId) {
       return false;
     }
     if (S.coins < skin.price) {
-      ui.toast("金币不足，还差 " + (skin.price - S.coins).toLocaleString() + " 🪙");
+      ui.toast("金币不足，还差 " + (skin.price - S.coins).toLocaleString() + " 💰");
       return false;
     }
     S.coins -= skin.price;
@@ -756,7 +756,7 @@ function openSkinCase(count = 1) {
   const n = count === 10 ? 10 : 1;
   const cost = n === 10 ? CASE_PRICE_TEN : CASE_PRICE_SINGLE;
   if (S.coins < cost) {
-    ui.toast("金币不足，开箱需要 " + cost.toLocaleString() + " 🪙");
+    ui.toast("金币不足，开箱需要 " + cost.toLocaleString() + " 💰");
     return null;
   }
   S.coins -= cost;
@@ -901,7 +901,7 @@ function rerollBaitWear(i) {
   const b = BAITS[i];
   const cost = Math.max(200, Math.round(b.price * 0.5));
   if (S.coins < cost) {
-    ui.toast("金币不足，重刷品相需要 " + cost.toLocaleString() + " 🪙");
+    ui.toast("金币不足，重刷品相需要 " + cost.toLocaleString() + " 💰");
     return;
   }
   S.coins -= cost;
@@ -947,7 +947,7 @@ function buyWeatherCard(weatherId) {
   const card = typeof WEATHER_CARDS !== "undefined" ? WEATHER_CARDS.find((c) => c.id === weatherId) : null;
   if (!card) return false;
   if (S.coins < card.price) {
-    ui.toast("金币不足，购买「" + card.name + "」需要 " + card.price.toLocaleString() + " 🪙");
+    ui.toast("金币不足，购买「" + card.name + "」需要 " + card.price.toLocaleString() + " 💰");
     return false;
   }
   S.coins -= card.price;
@@ -1001,7 +1001,7 @@ function claimLetter(letterId) {
   S.totals.coinsEarned += letter.reward;
   S.rankTitle = letter.title;
   AudioFX.ach?.();
-  ui.toast("🎖️ 晋升称号「" + letter.title + "」！领取爷爷悬赏 +" + letter.reward + "🪙");
+  ui.toast("🎖️ 晋升称号「" + letter.title + "」！领取爷爷悬赏 +" + letter.reward + "💰");
   ui.refreshTop(S);
   ui.renderLocbar(S);
   ui.refreshLetterBadge?.(S);

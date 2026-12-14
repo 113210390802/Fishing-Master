@@ -278,7 +278,7 @@ const ui = {
         useBtn.onclick = () => { if (useWeatherCard(c.id)) this.closeSceneMenu(); };
         actions.appendChild(useBtn);
       }
-      const buyBtn = uiNode("button", { type: "button", class: "buy" + (save.coins >= c.price ? "" : " no") }, c.price.toLocaleString() + "🪙");
+      const buyBtn = uiNode("button", { type: "button", class: "buy" + (save.coins >= c.price ? "" : " no") }, c.price.toLocaleString() + "💰");
       buyBtn.onclick = () => buyWeatherCard(c.id);
       actions.appendChild(buyBtn);
       row.append(info, actions);
@@ -412,7 +412,7 @@ const ui = {
       const art = uiNode("div", { class: "result-art" },
         p.isNew ? uiNode("span", { class: "r-new-ribbon", "aria-hidden": "true" }, "NEW") : null,
         uiFishImage(p.item, "r-fish-art", p.item.name, { width: 600, height: 360 }));
-      const gain = uiNode("div", { class: "r-gain" }, "🪙 +" + p.gain,
+      const gain = uiNode("div", { class: "r-gain" }, "💰 +" + p.gain,
         p.mult && p.mult > 1 ? uiNode("small", { class: "r-combo" }, "🔥×" + Number(p.mult).toFixed(2)) : null);
       card.replaceChildren(
         uiNode("div", { class: "r-title", id: titleId }, p.title), art,
@@ -466,7 +466,7 @@ const ui = {
     for (let i = 0; i < n; i++) {
       const s = document.createElement("span");
       s.className = "coinfly";
-      s.textContent = "🪙";
+      s.textContent = "💰";
       const sx = kRect.left + kRect.width / 2 + (Math.random() - 0.5) * 60;
       const sy = kRect.top + kRect.height * 0.3 + (Math.random() - 0.5) * 40;
       s.style.left = sx + "px";
@@ -520,10 +520,10 @@ const ui = {
         const canAfford = save.coins >= b.price;
         btn.className = "bait-chip locked" + (canAfford ? " canbuy" : "");
         btn.title = "点击解锁「" + b.name + "」(" + b.price + " 金币)：" + b.desc;
-        btn.replaceChildren(uiNode("span", { class: "bait-emo" }, "🔒"), uiNode("span", { class: "bait-nm" }, b.name), uiNode("b", null, b.price + "🪙"));
+        btn.replaceChildren(uiNode("span", { class: "bait-emo" }, "🔒"), uiNode("span", { class: "bait-nm" }, b.name), uiNode("b", null, b.price + "💰"));
         btn.onclick = () => {
           if (save.coins >= b.price) { buyBait(idx); if (G.state === STATE.IDLE) this.closeSceneMenu(); }
-          else this.toast("购买「" + b.name + "」还差 " + (b.price - save.coins) + " 🪙");
+          else this.toast("购买「" + b.name + "」还差 " + (b.price - save.coins) + " 💰");
         };
       }
       btn.disabled = G.state !== STATE.IDLE;
@@ -607,7 +607,7 @@ const ui = {
         uiNode("span", { class: "wmap-pin-ring" }, thumb ? uiNode("img", { src: thumb, alt: "", draggable: "false" }) : loc.emoji),
         uiNode("span", { class: "wmap-pin-tag" },
           uiNode("b", null, loc.flag + " " + (loc.short || loc.name)),
-          uiNode("small", null, unlocked ? (active ? "✈️ 当前 · " : "") + gotHere + "/" + totalHere : "🔒 " + loc.price + "🪙")));
+          uiNode("small", null, unlocked ? (active ? "✈️ 当前 · " : "") + gotHere + "/" + totalHere : "🔒 " + loc.price + "💰")));
     });
 
     const letters = GRANDPA_LETTERS.map((letter, idx) => {
@@ -621,14 +621,14 @@ const ui = {
 
       let actionBtn;
       if (caught && !claimed) {
-        actionBtn = uiNode("button", { type: "button", class: "letter-btn claim", "data-claim-letter": letter.id }, "🎁 领取悬赏 +" + letter.reward + "🪙 · 授勋「" + letter.title + "」");
+        actionBtn = uiNode("button", { type: "button", class: "letter-btn claim", "data-claim-letter": letter.id }, "🎁 领取悬赏 +" + letter.reward + "💰 · 授勋「" + letter.title + "」");
       } else if (claimed) {
         actionBtn = uiNode("span", { class: "letter-stamp" }, "✓ 已授勋「" + letter.title + "」");
       } else if (locUnlocked) {
         actionBtn = uiNode("button", { type: "button", class: "letter-btn go", "data-go-loc": letter.loc }, save.curLoc === letter.loc ? "📍 已在此水域 · 去下竿" : "✈️ 飞往" + (loc?.short || "该水域"));
       } else {
         const afford = save.coins >= (loc?.price || 0);
-        actionBtn = uiNode("button", { type: "button", class: "letter-btn unlock" + (afford ? " canbuy" : ""), "data-unlock-loc": letter.loc }, "🔒 解锁钓场 (" + (loc?.price || 0) + "🪙)");
+        actionBtn = uiNode("button", { type: "button", class: "letter-btn unlock" + (afford ? " canbuy" : ""), "data-unlock-loc": letter.loc }, "🔒 解锁钓场 (" + (loc?.price || 0) + "💰)");
       }
 
       return uiNode("article", { class: "letter-card" + (claimed ? " done" : caught ? " ready" : "") + highlight },
@@ -637,7 +637,7 @@ const ui = {
         uiNode("div", { class: "letter-body" },
           uiNode("div", { class: "letter-kicker" },
             uiNode("span", null, "✉️ 信件 0" + (idx + 1) + " · " + (loc ? loc.flag + " " + loc.name : "")),
-            uiNode("b", null, "赏金 " + letter.reward + "🪙")),
+            uiNode("b", null, "赏金 " + letter.reward + "💰")),
           uiNode("h3", null, letter.subject), uiNode("p", null, letter.clue),
           uiNode("div", { class: "letter-foot" }, uiNode("span", null, "目标红鱼：", uiNode("strong", null, boss?.name || "")), actionBtn)));
     });
@@ -681,7 +681,7 @@ const ui = {
           switchLoc(id);
           this.closeWorldModal();
         } else {
-          this.toast("解锁「" + loc.name + "」还差 " + (loc.price - S.coins) + " 🪙");
+          this.toast("解锁「" + loc.name + "」还差 " + (loc.price - S.coins) + " 💰");
         }
       };
     });
@@ -707,7 +707,7 @@ const ui = {
           switchLoc(id);
           this.closeWorldModal();
         } else {
-          this.toast("金币不足，还差 " + (loc.price - S.coins) + " 🪙");
+          this.toast("金币不足，还差 " + (loc.price - S.coins) + " 💰");
         }
       };
     });
@@ -746,10 +746,10 @@ const ui = {
         const canBuy = save.coins >= loc.price;
         btn.className = "locchip locked" + (canBuy ? " canbuy" : "");
         btn.title = loc.name + "（解锁需 " + loc.price + " 金币）";
-        btn.replaceChildren(thumbNode, uiNode("span", null, "🔒 " + (loc.short || loc.name)), uiNode("b", null, loc.price + "🪙"));
+        btn.replaceChildren(thumbNode, uiNode("span", null, "🔒 " + (loc.short || loc.name)), uiNode("b", null, loc.price + "💰"));
         btn.onclick = () => {
           if (save.coins < loc.price) {
-            this.toast("金币不足，还差 " + (loc.price - save.coins) + " 🪙");
+            this.toast("金币不足，还差 " + (loc.price - save.coins) + " 💰");
             return;
           }
           unlockLoc(loc.id);
@@ -854,7 +854,7 @@ const ui = {
     this.el("bookMilestones").hidden=f.habitat==="junk";
     this.el("bookMilestones").replaceChildren(uiNode("span", null, milestoneLoc.short + " · " + collected + "/" + locFishAll(milestoneLoc.id).length), ...COLLECTION_STEPS.map(target=>{
       const claimed=!!save.collectionRewards[collectionMilestoneKey(milestoneLoc.id,target)],ready=collected>=target;
-      return uiNode("button", { type: "button", "data-collection-step": target, disabled: claimed || !ready }, target + " 种 · " + (claimed ? "已领取" : (ready ? "领取 " : "") + "🪙 " + collectionReward(milestoneLoc.id, target)));
+      return uiNode("button", { type: "button", "data-collection-step": target, disabled: claimed || !ready }, target + " 种 · " + (claimed ? "已领取" : (ready ? "领取 " : "") + "💰 " + collectionReward(milestoneLoc.id, target)));
     }));
     this.el("bookMilestones").querySelectorAll('[data-collection-step]').forEach(button=>{button.onclick=()=>{if(claimCollectionReward(milestoneLoc.id,Number(button.dataset.collectionStep)))this.renderBookCards(S);};});
     const sections = [];
@@ -1035,8 +1035,8 @@ const ui = {
           uiNode("b", { class: "case-title" }, "🎁 传奇钓具箱 · 宝石鱼竿 & 运动手套"),
           uiNode("span", { class: "case-odds" }, "★金 2.8% · 隐秘红 6.2% · 保密粉 13% · 受限紫 26% · 军规蓝 52%（十连保底粉+ · 已开 " + opened + " 箱）")),
         uiNode("div", { class: "case-actions" },
-          uiNode("button", { type: "button", class: "buy case-btn" + (can1 ? "" : " no"), "data-case-open": "1" }, "单抽 " + CASE_PRICE_SINGLE.toLocaleString() + " 🪙"),
-          uiNode("button", { type: "button", class: "buy case-btn case-btn-ten" + (can10 ? "" : " no"), "data-case-open": "10" }, "十连 " + CASE_PRICE_TEN.toLocaleString() + " 🪙"))),
+          uiNode("button", { type: "button", class: "buy case-btn" + (can1 ? "" : " no"), "data-case-open": "1" }, "单抽 " + CASE_PRICE_SINGLE.toLocaleString() + " 💰"),
+          uiNode("button", { type: "button", class: "buy case-btn case-btn-ten" + (can10 ? "" : " no"), "data-case-open": "10" }, "十连 " + CASE_PRICE_TEN.toLocaleString() + " 💰"))),
       resultNode);
   },
 
@@ -1044,7 +1044,7 @@ const ui = {
     const tierObj = SKIN_TIERS[drop.tier] || SKIN_TIERS.blue;
     const wi = wearInfo(drop.meta?.wear);
     const slotLabel = drop.slot === "rod" ? "鱼竿" : drop.slot === "glove" ? "手套" : "浮漂";
-    const statusText = drop.status === "new" ? "NEW 新收藏" : drop.status === "upgraded" ? ("▲ 品相升级 +" + drop.refund.toLocaleString() + "🪙") : ("重复返还 +" + drop.refund.toLocaleString() + "🪙");
+    const statusText = drop.status === "new" ? "NEW 新收藏" : drop.status === "upgraded" ? ("▲ 品相升级 +" + drop.refund.toLocaleString() + "💰") : ("重复返还 +" + drop.refund.toLocaleString() + "💰");
     const tags = [
       uiNode("span", { class: "drop-wear", "data-color": wi.color }, wi.name + " " + wi.value.toFixed(4)),
     ];
@@ -1146,7 +1146,7 @@ const ui = {
       btn = uiNode("span", { class: "tag crate-only" }, "🎁 钓具箱限定");
     } else {
       const afford = save.coins >= sk.price;
-      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "skin", "data-slot": slot, "data-skin": sk.id }, sk.price.toLocaleString() + " 🪙 购买");
+      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "skin", "data-slot": slot, "data-skin": sk.id }, sk.price.toLocaleString() + " 💰 购买");
     }
     let metaNode = null;
     if (owned && sk.id !== "default") {
@@ -1185,7 +1185,7 @@ const ui = {
     else if (idx === save.rodLv + 1) {
       state = "buyable";
       const afford = save.coins >= r.price;
-      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "rod", "data-idx": idx }, r.price + " 🪙 升级");
+      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "rod", "data-idx": idx }, r.price + " 💰 升级");
     } else { state = "far"; btn = uiNode("span", { class: "tag far" }, "🔒 需先升上一级"); }
     const eqSrc = typeof FishArt !== "undefined" && FishArt.equipmentImage ? FishArt.equipmentImage("rod", idx) : "";
     const icon = eqSrc ? uiNode("img", { class: "equipment-img", src: eqSrc, alt: r.name, draggable: "false" }) : null;
@@ -1205,14 +1205,14 @@ const ui = {
     if (owned && cur) {
       actionNode = uiNode("div", { class: "bait-actions" },
         uiNode("span", { class: "tag equipped" }, "✔ 挂钩中"),
-        uiNode("button", { type: "button", class: "buy" + (save.coins >= rerollCost ? "" : " no"), "data-type": "bait-reroll", "data-idx": idx, title: "重刷鱼饵品相，保留更低磨损" }, rerollCost + " 🪙 刷品相"));
+        uiNode("button", { type: "button", class: "buy" + (save.coins >= rerollCost ? "" : " no"), "data-type": "bait-reroll", "data-idx": idx, title: "重刷鱼饵品相，保留更低磨损" }, rerollCost + " 💰 刷品相"));
     } else if (owned) {
       actionNode = uiNode("div", { class: "bait-actions" },
         uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "bait", "data-idx": idx }, "换上此饵"),
-        uiNode("button", { type: "button", class: "buy" + (save.coins >= rerollCost ? "" : " no"), "data-type": "bait-reroll", "data-idx": idx, title: "重刷鱼饵品相，保留更低磨损" }, rerollCost + " 🪙 刷品相"));
+        uiNode("button", { type: "button", class: "buy" + (save.coins >= rerollCost ? "" : " no"), "data-type": "bait-reroll", "data-idx": idx, title: "重刷鱼饵品相，保留更低磨损" }, rerollCost + " 💰 刷品相"));
     } else {
       const afford = save.coins >= b.price;
-      actionNode = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "bait", "data-idx": idx }, b.price + " 🪙 解锁");
+      actionNode = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "bait", "data-idx": idx }, b.price + " 💰 解锁");
     }
     let metaNode = null;
     if (owned) {
@@ -1242,7 +1242,7 @@ const ui = {
     const afford = save.coins >= card.price;
     const actions = uiNode("div", { class: "bait-actions" },
       count > 0 ? uiNode("button", { type: "button", class: "buy equip-bait", "data-type": "weather-use", "data-weather": card.id }, "立即使用 (×" + count + ")") : null,
-      uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "weather-buy", "data-weather": card.id }, card.price.toLocaleString() + " 🪙 购买"));
+      uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "weather-buy", "data-weather": card.id }, card.price.toLocaleString() + " 💰 购买"));
     return uiNode("div", { class: "shoprow weather-shop-row" + (isCur ? " cur" : "") },
       uiNode("div", { class: "weather-card-ico", "aria-hidden": "true" }, card.emoji),
       uiNode("div", { class: "shopinfo" },
@@ -1261,7 +1261,7 @@ const ui = {
     else if (idx === current + 1) {
       state = "buyable";
       const afford = save.coins >= line.price;
-      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "line", "data-idx": idx }, line.price + " 🪙 升级");
+      btn = uiNode("button", { type: "button", class: "buy" + (afford ? "" : " no"), "data-type": "line", "data-idx": idx }, line.price + " 💰 升级");
     } else { state = "far"; btn = uiNode("span", { class: "tag far" }, "🔒 需先升上一级"); }
     const colors = ["#d8e8dc", "#91d8cf", "#e6c877", "#8bd5dc", "#efbb6f"];
     return uiNode("div", { class: "shoprow line-row tier-" + idx + (state === "equipped" ? " cur" : "") },
@@ -1311,7 +1311,7 @@ const ui = {
       uiNode("div", { class: "stats-line" }, [
         ["📊 累计抛竿 ", t.casts.toLocaleString()], ["成功入护 ", t.catches.toLocaleString()],
         ["遗憾脱钩 ", t.escapes.toLocaleString()], ["最高连竿 ", "🔥 " + t.maxCombo],
-        ["深水远投 ", t.deepCatches.toLocaleString()], ["累计赏金 ", "🪙 " + t.coinsEarned.toLocaleString()],
+        ["深水远投 ", t.deepCatches.toLocaleString()], ["累计赏金 ", "💰 " + t.coinsEarned.toLocaleString()],
       ].map(([label, value]) => uiNode("span", null, label, uiNode("b", null, value)))),
       uiNode("div", { class: "achlist" }, rows));
     uiApplyLayout(view);

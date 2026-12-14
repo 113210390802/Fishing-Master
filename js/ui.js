@@ -251,7 +251,10 @@ const ui = {
     const chip = this.el("weatherChip");
     const W = WEATHERS[w];
     if (!W) return;
-    chip.textContent = W.emoji + " " + W.name;
+    chip.replaceChildren(
+      uiNode("span", { class: "weather-chip-label" }, W.emoji + " " + W.name),
+      uiNode("span", { class: "hud-chevron", "aria-hidden": "true" },
+        uiSvg("svg", { viewBox: "0 0 24 24" }, uiSvg("path", { d: "m6 9 6 6 6-6" }))));
     chip.title = W.desc + "（点击打开天气切换卡）";
     chip.classList.remove("hidden");
     const nameEl = this.el("currentWeatherName");
@@ -421,7 +424,7 @@ const ui = {
         uiNode("div", { class: "r-stats" },
           p.w ? uiNode("div", { class: "r-weight" }, uiNode("b", { id: "rWeight" }, "0.00"), uiNode("small", null, " kg")) : null,
           gain),
-        note,
+        ...(note ? [note] : []),
         uiNode("button", { id: "resultOk", class: "bigbtn" }, p.btn));
       uiApplyLayout(card);
       mask.classList.remove("hidden");

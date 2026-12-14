@@ -67,7 +67,9 @@ html, body { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
 .hud-button[aria-expanded="true"] .hud-chevron svg { transform: rotate(180deg); }
 #currentBaitIcon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 26px; width: 26px; height: 26px; font-size: 20px; line-height: 1; }
 #currentBaitLabel { max-width: 6em; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
-#weatherChip { padding: 0; border: 0; border-radius: 0; background: none; color: #fff8dc; font-size: 11px; text-shadow: 0 1px 7px #12372d; }
+#weatherChip { padding: 0 12px; border: 1px solid #dce8d738; border-radius: 11px; background: #15352be3; color: #f0f1dc; font-size: 12px; gap: 6px; text-shadow: none; cursor: pointer; }
+#weatherChip:hover, #weatherChip[aria-expanded="true"] { background: #284c3de8; border-color: #dfd8ac9c; }
+.weather-chip-label { white-space: nowrap; }
 .scene-topline { top: 76px; left: 20px; right: 20px; display: flex; align-items: start; justify-content: center; }
 #statusTip, #sceneWrap[data-phase="reel"] .scene-topline #statusTip { width: auto; max-width: min(540px, 80%); padding: 6px 12px; border-radius: 20px; font-size: 11px; line-height: 1.5; background: #173c30cb; box-shadow: none; transition: opacity .2s; }
 #statusTip.tip-hidden { opacity: 0; }
@@ -135,7 +137,7 @@ html, body { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
   .hud-button { min-width: 40px; height: 40px; padding: 0 9px; border-radius: 10px; gap: 6px; }
   .hud-button svg { width: 18px; height: 18px; }
   .location-toggle { font-size: 11px; max-width: 160px; }
-  #weatherChip { font-size: 10px; margin-left: 5px; }
+  #weatherChip { font-size: 11px; padding: 0 9px; margin-left: 0; height: 34px; min-width: 0; }
   #currentBaitIcon { font-size: 19px; }
   #currentBaitLabel { display: none; }
   .scene-topline { top: 66px; left: 12px; right: 12px; }
@@ -191,7 +193,7 @@ body.mobile-landscape #gameShell.is-rotated { left: 100%; transform-origin: 0 0;
 .mobile-landscape .hud-button { min-width: 40px; height: 40px; padding: 0 10px; }
 .mobile-landscape .location-toggle { max-width: 230px; font-size: 11px; }
 .mobile-landscape #currentBaitLabel { display: block; font-size: 11px; }
-.mobile-landscape #weatherChip { font-size: 10px; margin: 0; }
+.mobile-landscape #weatherChip { font-size: 11px; padding: 0 9px; margin: 0; height: 36px; min-width: 0; }
 .mobile-landscape .scene-menu { top: 60px; left: 14px; width: 300px; max-width: calc(100% - 28px); max-height: calc(100% - 74px); padding: 10px 12px; }
 .mobile-landscape #baitMenu, .mobile-landscape #settingsMenu { left: auto; right: 14px; }
 .mobile-landscape .scene-menu-head { margin-bottom: 6px; }
